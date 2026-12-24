@@ -112,4 +112,6 @@ tar xzf <FILES-ARCHIVE> -C "${QOTION_FILES_DIR:-$HOME/qotion-data/files}"
 docker compose --profile app up -d
 ```
 
+**Before anyone opens Qotion again**, clear its site data in every browser that has used it since the backup. A browser keeps a copy of the pages it opened and syncs it back, which undoes the restore for those pages. Clearing it also drops offline edits that were not synced yet.
+
 - [ ] Restore is tested once on a scratch stack before you rely on it. A backup you have never restored is not a backup.

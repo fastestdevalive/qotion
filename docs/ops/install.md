@@ -85,6 +85,8 @@ docker compose up -d --wait
 docker compose exec -T app tar xz -C /app/.data/files < qotion-files.tar.gz    # only if files were lost
 ```
 
+Before anyone opens Qotion again, clear its site data in every browser that has used it since the backup: a browser syncs its copy of the pages it opened back, which undoes the restore for those pages.
+
 ## Build it yourself
 
 You need Node 26 or newer as well. Clone the repository, put the client JSON in its root (Git ignores it), then:
