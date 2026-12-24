@@ -24,6 +24,9 @@ export const refGeneration = (ref: ExternalRef | null): number => ref?.meta?.gen
 /** A ref pointing at a target that is gone recreates it at the next generation. */
 export const generationFor = (ref: ExternalRef | null): number => (ref === null ? 0 : refGeneration(ref) + 1);
 
+/** Marked at its creation, cleared by the run that wrote the rest of it: true after a run that stopped in between. */
+export const isUnfinished = (ref: ExternalRef | null | undefined): boolean => ref?.meta?.bodyWritten === false;
+
 const MAX_CMID_LENGTH = 120;
 
 /** Deterministic mutation id for a create: a crash replays it instead of duplicating. */

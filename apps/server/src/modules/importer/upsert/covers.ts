@@ -54,8 +54,8 @@ function fileStep(url: string, outcome: CoverSubject, { refBook, current }: { re
 function coverStep(row: NotionRow, outcome: RowOutcome, { refBook, refresh }: CoverInput): CoverStep | null {
   const source = row.cover;
   if (source === undefined || outcome.state === "trashed" || !(outcome.created || refresh)) return null;
-  const current = outcome.created ? undefined : outcome.cover;
-  return sourceStep(source, outcome, { refBook, current });
+  if (outcome.resumed && !refresh && outcome.cover !== undefined) return null;
+  return sourceStep(source, outcome, { refBook, current: outcome.cover });
 }
 
 /** The step that makes `current` match a Notion cover; null when it already does. */
@@ -121,7 +121,7 @@ async function writeCover(o: ApplyInput, { row, outcome, step }: CoverTarget): P
   if (outcome.rowId === null) return null;
   const pageId = PageId.parse(outcome.rowId);
   const mutationId = (type: "file" | "cover"): string =>
-    outcome.created ? createMutationId(type, outcome.externalId, outcome.generation) : updateMutationId(o.runId, o.nextOrdinal());
+    outcome.created && !o.refresh ? createMutationId(type, outcome.externalId, outcome.generation) : updateMutationId(o.runId, o.nextOrdinal());
   let cover: PageCover;
   if (step.kind === "link") cover = step.cover;
   else if (step.kind === "stored") cover = { v: 1, kind: "file", fileId: step.fileId };

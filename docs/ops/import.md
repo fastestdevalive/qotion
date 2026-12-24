@@ -68,7 +68,7 @@ pnpm import:notion --source fixture --workspace <slug> --team <name>
 
 - **External refs:** Qotion stores a mapping from each Notion id (`collection`, `property`, `option`, `view`, `row`, `file`) to its Qotion target id.
 - **In-place updates:** Live targets are updated in place. Select/status options add missing entries and never delete existing ones. Row properties are patched only where the mapped value differs (last-write-wins).
-- **Views & bodies:** Views are created once and left alone unless `--refresh-views` is passed. Row bodies are written only for new rows unless `--refresh-bodies` is passed.
+- **Views & bodies:** Views are created once and left alone unless `--refresh-views` is passed. Row bodies are written only for new rows, and for rows a stopped run left unfinished, unless `--refresh-bodies` is passed.
 
 Stale-ref handling when a previously imported target was changed in Qotion:
 
@@ -79,7 +79,7 @@ Stale-ref handling when a previously imported target was changed in Qotion:
 | `missing` / purged | Recreate, update ref with new `targetId`, increment `meta.generation` | `created` |
 | Collection `trashed` | Stop run after reporting | `collection.action = "skip"` + warning |
 
-**Crash safety:** Creates use a deterministic `clientMutationId` (`import:notion:<targetType>:<externalId>:g<generation>`). If a run crashes after a content write but before saving the ref, re-running replays the create idempotently and records the ref without duplicating items. Because idempotency is scoped per actor, **always re-run as the same `--as` user** after a crash.
+**Crash safety:** Creates use a deterministic `clientMutationId` (`import:notion:<targetType>:<externalId>:g<generation>`). If a run crashes after a content write but before saving the ref, re-running replays the create idempotently and records the ref without duplicating items. If a run stops before every row is complete, re-running also writes the bodies, covers, files, database icon and cover, and templates it left out. It fills only what is still empty: text, covers and files added in Qotion since are kept, and a body left out for that reason is reported as a warning. Because idempotency is scoped per actor, **always re-run as the same `--as` user** after a crash.
 
 ## Exit codes & reading the report
 

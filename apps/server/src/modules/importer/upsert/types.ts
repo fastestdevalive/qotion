@@ -91,7 +91,10 @@ export type RowOutcome = {
   notionRowId: string;
   externalId: string;
   state: TargetState;
+  /** This run is the one to write its body, cover and files: a new row, or a `resumed` one. */
   created: boolean;
+  /** Created by an earlier run that stopped before its end: only what is still empty is written. */
+  resumed: boolean;
   generation: number;
   /** Null while a row is only planned (dry run). */
   rowId: RowId | null;
@@ -169,6 +172,7 @@ export type RowPlanEntry = {
   notionRowId: string;
   externalId: string;
   action: "create" | "update" | "unchanged" | "skip";
+  resumed: boolean;
   generation: number;
   rowId: RowId | null;
   props: Record<PropertyId, unknown>;

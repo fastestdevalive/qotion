@@ -9,10 +9,10 @@ import {
   type Row,
 } from "@tn/core/contracts";
 import type { ServiceCtx } from "../../../db/ctx.ts";
-import type { PagesPort, RowService } from "../../content/index.ts";
+import type { ExternalRef, PagesPort, RowService } from "../../content/index.ts";
 import { mapTargetValue } from "../map/values.ts";
 import { pageState } from "./target-state.ts";
-import { createMutationId, generationFor, metaFor, notionExternalId, putRef, updateMutationId, withMutationId } from "./refs.ts";
+import { createMutationId, generationFor, isUnfinished, metaFor, notionExternalId, putRef, refGeneration, updateMutationId, withMutationId } from "./refs.ts";
 import type {
   Counts,
   ImportServiceDeps,
@@ -75,13 +75,13 @@ function changedProps(existing: Row, mapped: Record<PropertyId, PropertyValue>):
 function createdEntry(row: NotionRow, byName: PropertyTargets, generation: number): RowPlanEntry {
   const externalId = notionExternalId(row.id);
   const mapped = mapRowProps(row, byName);
-  return { notionRowId: row.id, externalId, action: "create", generation, rowId: null, props: mapped.props, changed: {},
+  return { notionRowId: row.id, externalId, action: "create", resumed: false, generation, rowId: null, props: mapped.props, changed: {},
     times: { createdTime: row.createdTime, lastEditedTime: row.lastEditedTime } };
 }
 
 function liveEntry(o: {
   row: NotionRow;
-  refTargetId: string;
+  ref: ExternalRef;
   existing: Row;
   byName: PropertyTargets;
   warnings: string[];
@@ -93,8 +93,9 @@ function liveEntry(o: {
     notionRowId: o.row.id,
     externalId: notionExternalId(o.row.id),
     action: Object.keys(changed).length === 0 ? "unchanged" : "update",
-    generation: 0,
-    rowId: RowId.parse(o.refTargetId),
+    resumed: isUnfinished(o.ref),
+    generation: refGeneration(o.ref),
+    rowId: RowId.parse(o.ref.targetId),
     props: mapped.props,
     changed,
     cover: o.existing.cover ?? undefined,
@@ -131,7 +132,7 @@ export async function planRows(o: {
     if (state === "trashed") {
       counts.skipped += 1;
       warnings.push(`row ${externalId} is in trash in Qotion; skipped`);
-      entries.push({ notionRowId: row.id, externalId, action: "skip", generation: 0, rowId: null, props: {}, changed: {} });
+      entries.push({ notionRowId: row.id, externalId, action: "skip", resumed: false, generation: 0, rowId: null, props: {}, changed: {} });
       continue;
     }
     if (state === "missing" || ref === null) {
@@ -145,7 +146,7 @@ export async function planRows(o: {
       entries.push(createdEntry(row, o.byName, generationFor(ref)));
       continue;
     }
-    const entry = liveEntry({ row, refTargetId: ref.targetId, existing: live, byName: o.byName, warnings });
+    const entry = liveEntry({ row, ref, existing: live, byName: o.byName, warnings });
     counts[entry.action === "update" ? "updated" : "unchanged"] += 1;
     entries.push(entry);
   }
@@ -165,7 +166,8 @@ async function applyEntry(o: {
     notionRowId: entry.notionRowId,
     externalId: entry.externalId,
     state: entry.action === "skip" ? "trashed" : "live",
-    created: entry.action === "create",
+    created: entry.action === "create" || entry.resumed,
+    resumed: entry.resumed,
     generation: entry.generation,
     rowId: entry.rowId,
     cover: entry.cover,
@@ -213,4 +215,12 @@ export async function applyRows(o: {
     outcomes.push(await applyEntry({ deps: o.deps, ctx: o.ctx, collectionId: o.collectionId, entry, runId: o.runId, nextOrdinal: o.nextOrdinal }));
   }
   return outcomes;
+}
+
+/** Clears the unfinished mark of the rows this run wrote, once their bodies, covers and files are in place. */
+export async function finishRows(o: { deps: ImportServiceDeps; ctx: ServiceCtx; outcomes: readonly RowOutcome[] }): Promise<void> {
+  for (const { created, rowId, externalId, generation } of o.outcomes) {
+    if (!created || rowId === null) continue;
+    await putRef(o.deps.externalRefs, o.ctx, { targetType: "row", externalId, targetId: rowId, meta: metaFor({ generation, bodyWritten: true }) });
+  }
 }

@@ -4,7 +4,7 @@ import { AppError } from "../../../errors.ts";
 import { FetchError } from "../../../infra/fetch/port.ts";
 import { downloadImageFile } from "../images.ts";
 import { sourceStep, type CoverResult, type CoverStep } from "./covers.ts";
-import { notionExternalId, updateMutationId, withMutationId } from "./refs.ts";
+import { isUnfinished, notionExternalId, updateMutationId, withMutationId } from "./refs.ts";
 import type { ImportServiceDeps, RefBook } from "./types.ts";
 
 // The database page's own icon and header cover. Like row covers: set on create and on a refresh, and one
@@ -23,13 +23,23 @@ type HeaderInput = {
 
 type HeaderPlan = { icon: string | undefined; step: CoverStep | null };
 
+/** The page's icon and cover as they are now; none for a database this run creates. */
+async function currentHeader(o: HeaderInput): Promise<{ icon?: string; cover?: PageCover }> {
+  if (o.created || o.pageId === null) return {};
+  const { icon, cover } = (await o.deps.content.pages.get(o.ctx, { pageId: o.pageId })).page;
+  return { ...(icon ? { icon } : {}), ...(cover ? { cover } : {}) };
+}
+
 async function headerPlan(o: HeaderInput): Promise<HeaderPlan | null> {
   const { icon, cover, id } = o.export.database;
-  if ((icon === undefined && cover === undefined) || !(o.created || o.refresh)) return null;
-  const page = o.created || o.pageId === null ? null : (await o.deps.content.pages.get(o.ctx, { pageId: o.pageId })).page;
+  const resumed = !o.created && isUnfinished(o.refBook.collections.get(notionExternalId(id)));
+  if ((icon === undefined && cover === undefined) || !(o.created || resumed || o.refresh)) return null;
+  const current = await currentHeader(o);
+  // After a run that stopped, an icon or cover that is there by now is the user's.
+  const keeps = (value: unknown): boolean => resumed && !o.refresh && value !== undefined;
   const subject = { externalId: notionExternalId(id), rowId: o.pageId, what: "database" as const };
-  const step = cover === undefined ? null : sourceStep(cover, subject, { refBook: o.refBook, current: page?.cover ?? undefined });
-  return { icon: icon === page?.icon ? undefined : icon, step };
+  const step = cover === undefined || keeps(current.cover) ? null : sourceStep(cover, subject, { refBook: o.refBook, current: current.cover });
+  return { icon: icon === current.icon || keeps(current.icon) ? undefined : icon, step };
 }
 
 const result = (): CoverResult => ({ files: { downloaded: 0, linked: 0, failed: 0 }, warnings: [] });

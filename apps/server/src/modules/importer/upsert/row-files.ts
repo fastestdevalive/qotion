@@ -144,6 +144,17 @@ async function writeRow(o: ApplyInput, { target, rowId, current, fresh }: Write)
   return result;
 }
 
+/** A resumed row's cells that already hold files are the user's by now. */
+function emptyCells(o: ApplyInput, target: Target, current: Row["props"] | undefined): Target {
+  if (!target.outcome.resumed || o.refresh) return target;
+  const isEmpty = ({ name }: Cell): boolean => {
+    const property = o.byName.get(name);
+    const value = property === undefined ? undefined : current?.[property.id];
+    return !Array.isArray(value) || value.length === 0;
+  };
+  return { ...target, cells: target.cells.filter(isEmpty) };
+}
+
 /** Downloads and writes the hosted files of new rows and, on a refresh, of live rows; failures are reported. */
 export async function applyRowFiles(o: ApplyInput): Promise<CoverResult> {
   let result = emptyResult();
@@ -153,7 +164,8 @@ export async function applyRowFiles(o: ApplyInput): Promise<CoverResult> {
   for (const target of todo) {
     const { rowId } = target.outcome;
     if (rowId === null) continue;
-    result = mergeFileResults(result, await writeRow(o, { target, rowId, current: live.get(rowId)?.props, fresh: false }));
+    const current = live.get(rowId)?.props;
+    result = mergeFileResults(result, await writeRow(o, { target: emptyCells(o, target, current), rowId, current, fresh: false }));
   }
   return result;
 }
