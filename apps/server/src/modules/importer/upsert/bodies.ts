@@ -2,7 +2,7 @@ import { PageId } from "@tn/core/contracts";
 import type { DocBlock, ImportBlock, ImportInline, InlineContent, NotionExport } from "@tn/core/contracts";
 import type { ServiceCtx } from "../../../db/ctx.ts";
 import { isExternalHttpsImage, isNotionHostedImage, resolveImageBlock } from "../images.ts";
-import { createMutationId, metaFor, putRef, sourceBlockId, updateMutationId, withMutationId } from "./refs.ts";
+import { createMutationId, sourceBlockId, updateMutationId, withMutationId } from "./refs.ts";
 import type { BodyPlan, ImportServiceDeps, RowOutcome, UnsupportedItem } from "./types.ts";
 
 type InlineTextInput = Extract<ImportInline, { type: "text" }>;
@@ -154,7 +154,10 @@ export function planBodies(o: {
   return { written, skipped, files, unsupported, warnings };
 }
 
-/** Writes (replaces) bodies for new rows and, when asked, for live rows; downloads images on the way. */
+/**
+ * Writes bodies for new rows and, when asked, replaces those of live rows; downloads images on the way.
+ * A resumed row gets its body only while the page is blank.
+ */
 export async function applyBodies(o: {
   deps: ImportServiceDeps;
   ctx: ServiceCtx;
@@ -180,17 +183,19 @@ export async function applyBodies(o: {
     const rowPageId = PageId.parse(outcome.rowId);
     const convert: ConvertCtx = { deps: o.deps, ctx: o.ctx, rowPageId, usedIds: new Set(), unsupported, warnings, files };
     const docBlocks = await convertBlocks(blocks, convert);
-    const cmid = outcome.created
+    const cmid = outcome.created && !o.refreshBodies
       ? createMutationId("body", outcome.externalId, outcome.generation)
       : updateMutationId(o.runId, o.nextOrdinal());
-    await o.deps.content.docs.createFromBlocks(withMutationId(o.ctx, cmid), { pageId: rowPageId, blocks: docBlocks });
-    await putRef(o.deps.externalRefs, o.ctx, {
-      targetType: "row",
-      externalId: outcome.externalId,
-      targetId: outcome.rowId,
-      meta: metaFor({ generation: outcome.generation, bodyWritten: true }),
+    const write = await o.deps.content.docs.createFromBlocks(withMutationId(o.ctx, cmid), {
+      pageId: rowPageId,
+      blocks: docBlocks,
+      onlyIfBlank: outcome.resumed && !o.refreshBodies,
     });
-    written += 1;
+    if (write.written) written += 1;
+    else {
+      skipped += 1;
+      warnings.push(`row ${outcome.externalId} already has text in Qotion; its Notion text was left out (--refresh-bodies replaces it)`);
+    }
   }
   return { written, skipped, files, unsupported, warnings };
 }

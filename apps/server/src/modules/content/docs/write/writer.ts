@@ -33,6 +33,8 @@ export type ApplyMarkdownInput = {
 export type CreateFromBlocksInput = {
   pageId: PageId;
   blocks: readonly unknown[];
+  /** Write only into a page nobody has written on; otherwise the body stays and `written` is false. */
+  onlyIfBlank?: boolean;
 };
 
 export type PlaceDatabaseBlockInput = DatabaseBlockAt & { pageId: PageId };
@@ -41,7 +43,7 @@ export type DocWriter = {
   /** Puts a database's block in the body: where it was when known, else at the end; nothing when the body already has one. */
   placeDatabaseBlock: Op<PlaceDatabaseBlockInput, void>;
   applyMarkdown: Op<ApplyMarkdownInput, void>;
-  createFromBlocks: Op<CreateFromBlocksInput, void>;
+  createFromBlocks: Op<CreateFromBlocksInput, { written: boolean }>;
 };
 
 export function cloneXmlNodes(
@@ -87,16 +89,28 @@ const blocksWrite = (pageId: PageId, blocks: readonly DocBlock[], mode: "replace
   apply: (doc: Y.Doc) => applyBlocksToDoc(doc, blocks, mode),
 });
 
+function newBody({ pageId, blocks, onlyIfBlank = false }: CreateFromBlocksInput): BodyWrite {
+  const { apply } = blocksWrite(pageId, sanitizeBlocks(blocks), "replace");
+  return { pageId, apply: (doc) => (onlyIfBlank && !isBlankDoc(doc) ? false : apply(doc)) };
+}
+
 type PageWriteFacts = Parameters<typeof op<PlaceDatabaseBlockInput, void>>[1];
 /** `apply` returns false when it left the body as it was: no `page.body_written` row then. */
 type BodyWrite = { pageId: PageId; apply: (doc: Y.Doc) => boolean | void };
-type WriteBody = (ctx: ServiceCtx, input: BodyWrite) => Promise<void>;
+/** False when `apply` left the body as it was. */
+type WriteBody = (ctx: ServiceCtx, input: BodyWrite) => Promise<boolean>;
 
 /** Thrown inside the write transaction to roll back a write that changed nothing. */
 class UnchangedBody extends Error {}
 
-function ignoreUnchanged(err: unknown): void {
+function unchanged(err: unknown): false {
   if (!(err instanceof UnchangedBody)) throw err;
+  return false;
+}
+
+function isBlankDoc(doc: Y.Doc): boolean {
+  const [group, ...others] = doc.getXmlFragment(DOC_FRAGMENT).toArray();
+  return group === undefined || (others.length === 0 && group instanceof Y.XmlElement && isBlankGroup(group));
 }
 
 async function bodyHasDatabase(deps: DocWriterDeps, input: PlaceDatabaseBlockInput): Promise<boolean> {
@@ -133,7 +147,7 @@ export function createDocWriter(deps: DocWriterDeps): DocWriter {
     return facts.team === undefined ? facts : pageAccessFacts(page, facts.membership, facts.team);
   };
 
-  const writeBody = async (ctx: ServiceCtx, input: BodyWrite): Promise<void> => {
+  const writeBody: WriteBody = async (ctx, input) => {
     const facts = async () => {
       const page = await deps.pagesPort.getFacts(input.pageId);
       if (page === null || page.workspaceId !== ctx.workspaceId) throw new AppError("NOT_FOUND");
@@ -172,7 +186,7 @@ export function createDocWriter(deps: DocWriterDeps): DocWriter {
       },
       replay: async () => undefined,
     });
-    await withNestedSlot(deps.write.pool, write).catch(ignoreUnchanged);
+    return withNestedSlot(deps.write.pool, write).then(() => true, unchanged);
   };
 
   return {
@@ -182,10 +196,9 @@ export function createDocWriter(deps: DocWriterDeps): DocWriter {
       const blocks = await markdownToBlocks(input.markdown);
       await writeBody(ctx, blocksWrite(input.pageId, blocks, input.mode));
     }),
-    createFromBlocks: op<CreateFromBlocksInput, void>("page.update", pageFacts, async (ctx, input) => {
+    createFromBlocks: op<CreateFromBlocksInput, { written: boolean }>("page.update", pageFacts, async (ctx, input) => {
       if (ctx.actor.kind === "system") throw new AppError("FORBIDDEN");
-      const blocks = sanitizeBlocks(input.blocks);
-      await writeBody(ctx, blocksWrite(input.pageId, blocks, "replace"));
+      return { written: await writeBody(ctx, newBody(input)) };
     }),
   };
 }

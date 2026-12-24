@@ -8,12 +8,12 @@ import { subjectOf } from "../../db/ctx.ts";
 import { AppError } from "../../errors.ts";
 import { op } from "../workspaces/index.ts";
 import { importComments } from "./sources/notion-api/comments.ts";
-import { planCollection, applyCollection } from "./upsert/collection.ts";
+import { planCollection, applyCollection, finishCollection } from "./upsert/collection.ts";
 import { planPropertiesFor } from "./upsert/properties.ts";
 import { applyRowRelations, relationConfigs } from "./upsert/relations.ts";
 import { applyProperties } from "./upsert/properties-apply.ts";
 import { planViews, applyViews } from "./upsert/views.ts";
-import { planRows, applyRows } from "./upsert/rows.ts";
+import { planRows, applyRows, finishRows } from "./upsert/rows.ts";
 import { planBodies, applyBodies, missingBodyWarnings } from "./upsert/bodies.ts";
 import { applyTemplates } from "./upsert/templates.ts";
 import { planCovers, applyCovers, type CoverResult } from "./upsert/covers.ts";
@@ -51,7 +51,8 @@ function outcomesOf(rows: RowPlan): RowOutcome[] {
     notionRowId: entry.notionRowId,
     externalId: entry.externalId,
     state: entry.action === "skip" ? "trashed" : "live",
-    created: entry.action === "create",
+    created: entry.action === "create" || entry.resumed,
+    resumed: entry.resumed,
     generation: entry.generation,
     rowId: entry.rowId,
     cover: entry.cover,
@@ -255,6 +256,7 @@ async function applyRowsAndBodies(o: ApplyBase & { byName: PropertyTargets }): P
     nextOrdinal: o.nextOrdinal,
   });
   const covers = await applyFiles(o, outcomes);
+  await finishRows({ deps: o.deps, ctx: o.ctx, outcomes });
   const templates = await applyTemplates({
     deps: o.deps,
     ctx: o.ctx,
@@ -275,6 +277,7 @@ async function applyRowsAndBodies(o: ApplyBase & { byName: PropertyTargets }): P
 async function applyAll(o: ApplyBase): Promise<Planned & { outcomes: RowOutcome[] }> {
   const first = await applyPropertiesAndViews(o);
   const second = await applyRowsAndBodies({ ...o, byName: first.byName });
+  await finishCollection(o);
   return { properties: first.properties, views: first.views, rows: second.rows, bodies: second.bodies, covers: second.covers, outcomes: second.outcomes };
 }
 

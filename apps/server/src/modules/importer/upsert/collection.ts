@@ -3,8 +3,8 @@ import { AppError } from "../../../errors.ts";
 import type { ServiceCtx } from "../../../db/ctx.ts";
 import type { ExternalRef } from "../../content/index.ts";
 import { pageState } from "./target-state.ts";
-import { createMutationId, generationFor, metaFor, notionExternalId, putRef, refGeneration, updateMutationId, withMutationId } from "./refs.ts";
-import type { CollectionPlan, ImportInputs, ImportServiceDeps } from "./types.ts";
+import { createMutationId, generationFor, isUnfinished, metaFor, notionExternalId, putRef, refGeneration, updateMutationId, withMutationId } from "./refs.ts";
+import type { CollectionPlan, ImportInputs, ImportServiceDeps, RefBook } from "./types.ts";
 
 type Deps = ImportServiceDeps;
 
@@ -83,7 +83,7 @@ export async function applyCollection(o: {
       targetType: "collection",
       externalId,
       targetId: collectionId,
-      meta: metaFor({ generation: plan.generation }),
+      meta: metaFor({ generation: plan.generation, bodyWritten: false }),
     });
     // `collections.create` takes no description, so it is a second write with its own deterministic id.
     const description = descriptionOf(input);
@@ -104,4 +104,26 @@ export async function applyCollection(o: {
     });
   }
   return plan;
+}
+
+/** Clears the unfinished mark of the database once its rows, icon and cover are in place. */
+export async function finishCollection(o: {
+  deps: Deps;
+  ctx: ServiceCtx;
+  input: ImportInputs;
+  refBook: RefBook;
+  collectionAction: "create" | "update";
+  collectionId: CollectionId;
+}): Promise<void> {
+  const externalId = notionExternalId(o.input.export.database.id);
+  const ref = o.refBook.collections.get(externalId) ?? null;
+  const created = o.collectionAction === "create";
+  if (!created && !isUnfinished(ref)) return;
+  const generation = created ? generationFor(ref) : refGeneration(ref);
+  await putRef(o.deps.externalRefs, o.ctx, {
+    targetType: "collection",
+    externalId,
+    targetId: o.collectionId,
+    meta: metaFor({ generation, bodyWritten: true }),
+  });
 }

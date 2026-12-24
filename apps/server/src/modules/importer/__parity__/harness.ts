@@ -18,6 +18,7 @@ import {
   createRowService,
   createViewService,
   type CollectionService,
+  type DocWriter,
   type ExternalRefsPort,
   type PageService,
   type PagesPort,
@@ -70,6 +71,7 @@ export type ImportHarness = {
   properties: PropertyService;
   views: ViewService;
   rows: RowService;
+  docs: DocWriter;
   pages: PageService;
   pagesPort: PagesPort;
   externalRefs: ExternalRefsPort;
@@ -127,6 +129,7 @@ export async function startImportHarness(opts: { fetch?: Fetch } = {}): Promise<
     properties,
     views,
     rows,
+    docs,
     pages,
     pagesPort,
     externalRefs,
@@ -135,8 +138,6 @@ export async function startImportHarness(opts: { fetch?: Fetch } = {}): Promise<
     makeImporter(overrides = {}) {
       return createImportService({ ...deps, ...overrides });
     },
-    async close() {
-      await collab.stop();
-    },
+    close: () => collab.stop(),
   };
 }
