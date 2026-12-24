@@ -27,11 +27,18 @@ Dry run first (computes the report without writing to Postgres or files):
 docker compose exec app node dist/import-notion.js --source api --database <database-id> --workspace <slug> --team <name> --dry-run
 ```
 
-Real run (same command without `--dry-run`):
+Real run, with a database backup first. The import starts only if the backup was written and can be read back:
 
 ```bash
-docker compose exec app node dist/import-notion.js --source api --database <database-id> --workspace <slug> --team <name>
+backup=before-import-$(date +%Y%m%d-%H%M%S).dump
+docker compose exec -T db pg_dump -U tn -Fc tn > "$backup" \
+  && docker compose exec -T db pg_restore -f /dev/null < "$backup" \
+  && docker compose exec app node dist/import-notion.js --source api --database <database-id> --workspace <slug> --team <name>
 ```
+
+The backup matters most when you import the same database again: that run overwrites values edited in Qotion since the last one, and cannot be undone. The file holds everything in Qotion, sign-in sessions included, so keep it private.
+
+To go back, follow [Backup and restore](runbook.md#backup-and-restore) with this file. It returns the whole database to that moment, so everything written in any workspace since the backup is lost.
 
 ## Running in development
 
