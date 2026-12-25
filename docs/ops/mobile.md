@@ -23,7 +23,7 @@ adb reverse tcp:4319 tcp:4319
 
 ## Try it on an iPhone without a Mac
 
-1. Install **Expo Go** from the App Store.
+1. Install **Expo Go** from the App Store. Sign in with a free Expo account there, and with the same account on the computer (`npx expo login`, in `apps/mobile`): Expo Go requires both on a real device.
 2. Set `EXPO_GO=1` in the server's `.env` and restart it. This lets sign-in return to Expo Go; turn it off again when you are done.
 3. On the computer, with the phone on the same Wi-Fi:
    ```sh
