@@ -81,11 +81,14 @@ docker compose stop app
 docker compose exec -T db dropdb -U tn --force tn
 docker compose exec -T db createdb -U tn tn
 docker compose exec -T db pg_restore -U tn -d tn --exit-on-error < qotion.dump
+```
+
+Before you start the app again, close all Qotion tabs and app windows on every device, then clear Qotion's site data in every browser that has used it since the backup. A browser keeps a copy of the pages it opened and syncs it back as soon as the app is up, which undoes the restore for those pages. Clearing it also drops offline edits that were not synced yet.
+
+```sh
 docker compose up -d --wait
 docker compose exec -T app tar xz -C /app/.data/files < qotion-files.tar.gz    # only if files were lost
 ```
-
-Before anyone opens Qotion again, clear its site data in every browser that has used it since the backup: a browser syncs its copy of the pages it opened back, which undoes the restore for those pages.
 
 ## Build it yourself
 
