@@ -877,6 +877,266 @@
         }
       }
     },
+    "/api/v1/me/app-sign-in": {
+      "post": {
+        "operationId": "createAppSignInCode",
+        "summary": "Create a code that signs the phone app in",
+        "tags": [
+          "me"
+        ],
+        "description": "Called by the browser page the phone app opened, after the user confirms. Returns the link that reopens the app with a code. The code works once, within a minute, and only with the verifier of the given challenge.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppSignInCodeRequestInput"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-4]$"
+            },
+            "in": "header",
+            "name": "x-tn-account",
+            "required": false,
+            "description": "Required. Index (0-4) of the device account the request acts as"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/UserIdInput"
+            },
+            "in": "header",
+            "name": "x-tn-user",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Where to send the browser",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppSignInCodeResponse"
+                },
+                "example": {
+                  "url": "qotion://auth?code=example"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED, ACCOUNT_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED, ACCOUNT_NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN, ORIGIN_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ACCOUNT_MISMATCH",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounts/app": {
+      "post": {
+        "operationId": "redeemAppSignInCode",
+        "summary": "Sign the phone app in with a code",
+        "tags": [
+          "accounts"
+        ],
+        "description": "Called by the phone app. Trades the code and its PKCE verifier for a new session on this device, separate from the browser's session.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppSignInRequestInput"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppSignInResponse"
+                },
+                "example": {
+                  "accountIndex": 0
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_TOKEN, UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ACCOUNT_LIMIT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/workspaces": {
       "get": {
         "operationId": "listWorkspaces",
@@ -19162,6 +19422,55 @@
           }
         ]
       },
+      "AppSignInCodeRequestInput": {
+        "type": "object",
+        "properties": {
+          "codeChallenge": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "redirectUri": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "^(?:qotion:\\/\\/auth|exps?:\\/\\/[A-Za-z0-9.:_[\\]-]+\\/--\\/auth)$"
+          }
+        },
+        "required": [
+          "codeChallenge",
+          "redirectUri"
+        ],
+        "description": "PKCE S256 challenge made by the phone app, and the link that reopens it",
+        "examples": [
+          {
+            "codeChallenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+            "redirectUri": "qotion://auth"
+          }
+        ]
+      },
+      "AppSignInRequestInput": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "codeVerifier": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._~-]{43,128}$"
+          }
+        },
+        "required": [
+          "code",
+          "codeVerifier"
+        ],
+        "description": "The single-use code, and the PKCE verifier only the app that started the sign-in holds",
+        "examples": [
+          {
+            "code": "Y29kZS1leGFtcGxlLWNvZGUtZXhhbXBsZS1jb2RlLWU",
+            "codeVerifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+          }
+        ]
+      },
       "UpdateMeRequestInput": {
         "type": "object",
         "properties": {
@@ -22540,6 +22849,9 @@
               },
               "mcp": {
                 "type": "boolean"
+              },
+              "appSignIn": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -22673,6 +22985,44 @@
         "description": "Empty body for 302 redirect responses",
         "examples": [
           null
+        ]
+      },
+      "AppSignInCodeResponse": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false,
+        "description": "Link that reopens the phone app with a single-use code",
+        "examples": [
+          {
+            "url": "qotion://auth?code=example"
+          }
+        ]
+      },
+      "AppSignInResponse": {
+        "type": "object",
+        "properties": {
+          "accountIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          }
+        },
+        "required": [
+          "accountIndex"
+        ],
+        "additionalProperties": false,
+        "description": "The new account's index on this device",
+        "examples": [
+          {
+            "accountIndex": 0
+          }
         ]
       },
       "MeResponse": {

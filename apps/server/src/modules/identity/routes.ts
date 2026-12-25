@@ -13,6 +13,7 @@ import { z } from "zod";
 import { AppError } from "../../errors.ts";
 import { routeSchema } from "../../http/route-doc.ts";
 import type { Auth } from "../../infra/auth/port.ts";
+import { appSignInRoutes } from "./app-sign-in/routes.ts";
 import { copySetCookie, landingPath, publicImage, publicUser, toRequest, toWebHeaders } from "./http-adapters.ts";
 import { pinnedAccount } from "./pinned.ts";
 import { profileRoutes } from "./profile/routes.ts";
@@ -21,6 +22,8 @@ import type { ProfileService } from "./service.ts";
 export interface IdentityRoutesOptions {
   auth: Auth;
   profile: ProfileService;
+  /** Accept Expo Go links in the phone app's sign-in (`EXPO_GO=1`). */
+  expoGo?: boolean;
 }
 
 const EXAMPLE_USER_ID = "01950000-0000-7000-8000-000000000001";
@@ -214,6 +217,7 @@ export function identityRoutes(opts: IdentityRoutesOptions): FastifyPluginAsync 
     startGoogleRoute(app, opts.auth);
     getMeRoute(app, opts.auth);
     signOutMeRoute(app, opts.auth);
+    await app.register(appSignInRoutes({ auth: opts.auth, expoGo: opts.expoGo === true }));
     await app.register(profileRoutes({ auth: opts.auth, profile: opts.profile }));
   };
 }

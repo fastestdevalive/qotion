@@ -1,6 +1,7 @@
 import { assignableInviteRoles } from "@tn/core/domain";
 import type { ReactElement } from "react";
 import { useIsMobile } from "../../../common/layout/useIsMobile.ts";
+import { changeServerInPhoneApp } from "../../../common/phone-app/index.ts";
 import { Link } from "../../../common/routing/index.ts";
 import { IconPlus, IconSettings, MenuSeparator } from "../../../common/ui/index.ts";
 import { useAccountStore } from "../useStore.ts";
@@ -11,7 +12,7 @@ interface WorkspaceShortcutsProps {
   onNavigate: () => void;
 }
 
-/** Settings and Invite members rows at the top of the workspace menu. */
+/** Settings, Invite members and (in the phone app) Change server rows at the top of the workspace menu. */
 export function WorkspaceShortcuts({ base, onNavigate }: WorkspaceShortcutsProps): ReactElement {
   // The Members tab's rule for showing its invite button.
   const canInvite = useAccountStore((s) => {
@@ -20,6 +21,7 @@ export function WorkspaceShortcuts({ base, onNavigate }: WorkspaceShortcutsProps
   });
   // Phones land on the section list.
   const settings = useIsMobile() ? `${base}/settings` : `${base}/settings/appearance`;
+  const changeServer = changeServerInPhoneApp();
   return (
     <>
       <div className="account-switcher__actions">
@@ -32,6 +34,11 @@ export function WorkspaceShortcuts({ base, onNavigate }: WorkspaceShortcutsProps
             <IconPlus size={14} />
             <span>Invite members</span>
           </Link>
+        )}
+        {changeServer !== null && (
+          <button type="button" className="account-switcher__action" onClick={changeServer}>
+            <span>Change server</span>
+          </button>
         )}
       </div>
       <MenuSeparator />
