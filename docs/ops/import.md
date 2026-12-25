@@ -36,9 +36,9 @@ docker compose exec -T db pg_dump -U tn -Fc tn > "$backup" \
   && docker compose exec app node dist/import-notion.js --source api --database <database-id> --workspace <slug> --team <name>
 ```
 
-The backup matters most when you import the same database again: that run overwrites values edited in Qotion since the last one, and cannot be undone. The file holds everything in Qotion, sign-in sessions included, so keep it private.
+The backup matters most when you import the same database again: that run overwrites values edited in Qotion since the last one, and cannot be undone. The file holds the whole database, sign-in sessions included, so keep it private. Uploaded files are not in it.
 
-To go back, follow [Backup and restore](runbook.md#backup-and-restore) with this file. It returns the whole database to that moment, so everything written in any workspace since the backup is lost.
+To go back, follow the restore steps in [Backup and restore](runbook.md#backup-and-restore) with this file, without the `tar` line: an import only adds uploaded files. It returns the whole database to that moment, so everything written in any workspace since the backup is lost.
 
 ## Running in development
 
