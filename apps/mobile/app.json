@@ -3,7 +3,7 @@
     "name": "Qotion",
     "slug": "qotion",
     "scheme": "qotion",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -21,6 +21,7 @@
     },
     "android": {
       "package": "app.qotion.mobile",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/adaptive-icon.png"
@@ -30,6 +31,7 @@
     },
     "plugins": [
       "./plugins/withLocalhostHttp.js",
+      "./plugins/withPageInsets.js",
       [
         "expo-splash-screen",
         {
