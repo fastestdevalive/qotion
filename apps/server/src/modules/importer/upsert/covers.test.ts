@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { CollectionId, PageId, parseNotionExport, type NotionExport } from "@tn/core/contracts";
+import { CollectionId, PageId, parseNotionExport, type NotionExport, type PageCover } from "@tn/core/contracts";
 import { closeTestDb, getTestDb } from "../../../../test/harness/db.ts";
 import { AppError } from "../../../errors.ts";
 import { createRecordedFetch, type RecordedEntry } from "../../../infra/fetch/recorded.ts";
@@ -22,11 +22,16 @@ let h: ImportHarness;
 let source: NotionExport;
 let downloads: string[] = [];
 let broken = false;
+/** Runs once, while a file is being downloaded. */
+let meanwhile: (() => Promise<unknown>) | undefined;
 
 const fetch: Fetch = {
   request: async (req) => {
     if (broken) throw new FetchError("FETCH_FAILED", "offline");
     downloads.push(req.url);
+    const act = meanwhile;
+    meanwhile = undefined;
+    await act?.();
     return { status: 200, headers: { "content-type": "image/png" }, body: png };
   },
 };
@@ -93,7 +98,11 @@ async function setup() {
     const ref = await h.externalRefs.find(ws.workspaceId, "collection", notionExternalId(source.database.id));
     return (await h.pages.get(ctx, { pageId: PageId.parse(ref!.targetId) })).page;
   };
-  return { run, covers, header };
+  const setCover = async (index: number, cover: PageCover) => {
+    const pageId = PageId.parse((await covers())[index]?.id);
+    await h.pages.patch(userCtx({ userId: ws.userId, workspaceId: ws.workspaceId }), { pageId, cover });
+  };
+  return { run, covers, header, setCover };
 }
 
 const withCoverUrl = (index: number, url: string): NotionExport => ({
@@ -161,6 +170,35 @@ describe("importing page covers", () => {
     expect(second.files).toEqual({ downloaded: 0, linked: 1, failed: 0 });
     expect(downloads).toHaveLength(1);
     expect((await covers())[1]?.cover).toMatchObject({ kind: "file" });
+  }, 120_000);
+
+  it("keeps a cover someone sets while the import runs", async () => {
+    const { run, covers, setCover } = await setup();
+    const own = { v: 1, kind: "link", url: "https://images.example.com/own.jpg" } as const;
+    meanwhile = () => setCover(1, own);
+
+    const report = await run();
+
+    expect((await covers())[1]?.cover).toEqual(own);
+    expect(report.files).toEqual({ downloaded: 0, linked: 1, failed: 0 });
+    expect(report.warnings).not.toContainEqual(expect.stringContaining("cover of row"));
+  }, 120_000);
+
+  it("keeps a cover someone sets between the import's last look at the page and its write", async () => {
+    const { run, covers, setCover } = await setup();
+    const own = { v: 1, kind: "link", url: "https://images.example.com/own.jpg" } as const;
+    const read = h.pages.get;
+    const spy = vi.spyOn(h.pages, "get").mockImplementationOnce(async (ctx, input) => {
+      const seen = await read(ctx, input);
+      await setCover(0, own);
+      return seen;
+    });
+
+    const report = await run();
+    spy.mockRestore();
+
+    expect((await covers())[0]?.cover).toEqual(own);
+    expect(report.files).toEqual({ downloaded: 1, linked: 0, failed: 0 });
   }, 120_000);
 
   it("sets the database page's own icon and cover", async () => {

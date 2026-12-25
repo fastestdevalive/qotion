@@ -8,7 +8,7 @@ import { subjectOf } from "../../db/ctx.ts";
 import { AppError } from "../../errors.ts";
 import { op } from "../workspaces/index.ts";
 import { importComments } from "./sources/notion-api/comments.ts";
-import { planCollection, applyCollection, finishCollection } from "./upsert/collection.ts";
+import { planCollection, applyCollection } from "./upsert/collection.ts";
 import { planPropertiesFor } from "./upsert/properties.ts";
 import { applyRowRelations, relationConfigs } from "./upsert/relations.ts";
 import { applyProperties } from "./upsert/properties-apply.ts";
@@ -19,7 +19,7 @@ import { applyTemplates } from "./upsert/templates.ts";
 import { planCovers, applyCovers, type CoverResult } from "./upsert/covers.ts";
 import { applyDatabaseHeader, planDatabaseHeader } from "./upsert/database-header.ts";
 import { applyRowFiles, mergeFileResults, planRowFiles } from "./upsert/row-files.ts";
-import { loadRefBook, notionExternalId } from "./upsert/refs.ts";
+import { finishRef, loadRefBook, notionExternalId } from "./upsert/refs.ts";
 import type {
   BodyPlan,
   Counts,
@@ -53,6 +53,7 @@ function outcomesOf(rows: RowPlan): RowOutcome[] {
     state: entry.action === "skip" ? "trashed" : "live",
     created: entry.action === "create" || entry.resumed,
     resumed: entry.resumed,
+    bodyWritten: entry.bodyWritten,
     generation: entry.generation,
     rowId: entry.rowId,
     cover: entry.cover,
@@ -277,7 +278,7 @@ async function applyRowsAndBodies(o: ApplyBase & { byName: PropertyTargets }): P
 async function applyAll(o: ApplyBase): Promise<Planned & { outcomes: RowOutcome[] }> {
   const first = await applyPropertiesAndViews(o);
   const second = await applyRowsAndBodies({ ...o, byName: first.byName });
-  await finishCollection(o);
+  await finishRef(o.deps.externalRefs, o.ctx, { targetType: "collection", externalId: notionExternalId(o.input.export.database.id) });
   return { properties: first.properties, views: first.views, rows: second.rows, bodies: second.bodies, covers: second.covers, outcomes: second.outcomes };
 }
 

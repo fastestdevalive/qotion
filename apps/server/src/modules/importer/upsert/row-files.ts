@@ -7,7 +7,7 @@ import { downloadImageFile, isNotionHostedImage } from "../images.ts";
 import { linkItem } from "../map/file-items.ts";
 import type { CoverResult } from "./covers.ts";
 import { createMutationId, updateMutationId, withMutationId } from "./refs.ts";
-import { importTimesOf, listAllRows } from "./rows.ts";
+import { editInstant, listAllRows, readRow } from "./rows.ts";
 import type { ImportServiceDeps, PropertyTargets, RefBook, RowOutcome } from "./types.ts";
 
 // Files properties that hold Notion-hosted files. Their URLs expire and an upload belongs to one page, so they are
@@ -116,23 +116,27 @@ async function rowValues(o: ApplyInput, { cells }: Target, slot: Slot): Promise<
   return props;
 }
 
+const hasFiles = (value: PropertyValue | undefined): boolean => Array.isArray(value) && value.length > 0;
+
 type Write = { target: Target; rowId: RowId; current: Row["props"] | undefined; fresh: boolean };
 
 async function writeRow(o: ApplyInput, { target, rowId, current, fresh }: Write): Promise<CoverResult> {
   const { row, outcome } = target;
   const result = emptyResult();
-  const props = await rowValues(o, target, { outcome, result, fresh });
+  const values = await rowValues(o, target, { outcome, result, fresh });
+  if (Object.keys(values).length === 0) return result;
+  // Read after the downloads: files that someone added meanwhile stay.
+  const latest = outcome.created ? await readRow(o.deps.content.rows, o.ctx, { collectionId: o.collectionId, rowId }) : undefined;
+  const keeps = (id: string): boolean => !o.refresh && hasFiles(latest?.props[PropertyId.parse(id)]);
+  const props = Object.fromEntries(Object.entries(values).filter(([id]) => !keeps(id)));
   const changed = Object.entries(props).some(([id, value]) => JSON.stringify(current?.[PropertyId.parse(id)]) !== JSON.stringify(value));
   if (!changed) return result;
-  // On a new row the files are part of the import, so the row keeps Notion's last-edited instant.
-  const times = { createdTime: row.createdTime, lastEditedTime: row.lastEditedTime };
-  const importUpdatedAt = outcome.created ? importTimesOf(times, o.ctx.now).updatedAt : undefined;
   try {
     await o.deps.content.rows.patch(withMutationId(o.ctx, updateMutationId(o.runId, o.nextOrdinal())), {
       rowId,
       props,
       silent: true,
-      ...(importUpdatedAt === undefined ? {} : { importUpdatedAt }),
+      ...(outcome.created ? { importUpdatedAt: editInstant(row, latest?.updatedAt, o.ctx.now) } : {}),
     });
   } catch (err) {
     if (!(err instanceof AppError)) throw err;
@@ -149,8 +153,7 @@ function emptyCells(o: ApplyInput, target: Target, current: Row["props"] | undef
   if (!target.outcome.resumed || o.refresh) return target;
   const isEmpty = ({ name }: Cell): boolean => {
     const property = o.byName.get(name);
-    const value = property === undefined ? undefined : current?.[property.id];
-    return !Array.isArray(value) || value.length === 0;
+    return property === undefined || !hasFiles(current?.[property.id]);
   };
   return { ...target, cells: target.cells.filter(isEmpty) };
 }

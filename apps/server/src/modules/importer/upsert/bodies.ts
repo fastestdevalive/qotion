@@ -2,7 +2,7 @@ import { PageId } from "@tn/core/contracts";
 import type { DocBlock, ImportBlock, ImportInline, InlineContent, NotionExport } from "@tn/core/contracts";
 import type { ServiceCtx } from "../../../db/ctx.ts";
 import { isExternalHttpsImage, isNotionHostedImage, resolveImageBlock } from "../images.ts";
-import { createMutationId, sourceBlockId, updateMutationId, withMutationId } from "./refs.ts";
+import { createMutationId, metaFor, putRef, sourceBlockId, updateMutationId, withMutationId } from "./refs.ts";
 import type { BodyPlan, ImportServiceDeps, RowOutcome, UnsupportedItem } from "./types.ts";
 
 type InlineTextInput = Extract<ImportInline, { type: "text" }>;
@@ -118,7 +118,7 @@ function predictedUnsupported(blocks: readonly ImportBlock[], out: UnsupportedIt
 }
 
 function shouldWrite(outcome: RowOutcome, refreshBodies: boolean): boolean {
-  return outcome.state !== "trashed" && (outcome.created || refreshBodies);
+  return outcome.state !== "trashed" && (refreshBodies || (outcome.created && !outcome.bodyWritten));
 }
 
 /** The fixture holds one body file per row; a gap there means content silently missing from the import. */
@@ -127,6 +127,12 @@ export function missingBodyWarnings(source: NotionExport): string[] {
   return source.rows
     .filter((row) => source.bodies[row.id] === undefined)
     .map((row) => `row ${row.id} has no body file in the fixture (bodies/${row.id}.md)`);
+}
+
+/** A page of an earlier run may be open by now, so its empty paragraph stays; a new one starts with its own text. */
+function blankRule(outcome: RowOutcome, refreshBodies: boolean): "after" | "replace" | undefined {
+  if (refreshBodies) return undefined;
+  return outcome.resumed ? "after" : "replace";
 }
 
 /** Predicts body and file counts from the export without writing (dry runs stop here). */
@@ -156,7 +162,7 @@ export function planBodies(o: {
 
 /**
  * Writes bodies for new rows and, when asked, replaces those of live rows; downloads images on the way.
- * A resumed row gets its body only while the page is blank.
+ * A first body goes only into a page that is still blank.
  */
 export async function applyBodies(o: {
   deps: ImportServiceDeps;
@@ -186,13 +192,21 @@ export async function applyBodies(o: {
     const cmid = outcome.created && !o.refreshBodies
       ? createMutationId("body", outcome.externalId, outcome.generation)
       : updateMutationId(o.runId, o.nextOrdinal());
+    const onlyIfBlank = blankRule(outcome, o.refreshBodies);
     const write = await o.deps.content.docs.createFromBlocks(withMutationId(o.ctx, cmid), {
       pageId: rowPageId,
       blocks: docBlocks,
-      onlyIfBlank: outcome.resumed && !o.refreshBodies,
+      ...(onlyIfBlank === undefined ? {} : { onlyIfBlank }),
     });
-    if (write.written) written += 1;
-    else {
+    if (write.written) {
+      written += 1;
+      await putRef(o.deps.externalRefs, o.ctx, {
+        targetType: "row",
+        externalId: outcome.externalId,
+        targetId: outcome.rowId,
+        meta: metaFor({ generation: outcome.generation, bodyWritten: true, ...(outcome.created ? { unfinished: true } : {}) }),
+      });
+    } else {
       skipped += 1;
       warnings.push(`row ${outcome.externalId} already has text in Qotion; its Notion text was left out (--refresh-bodies replaces it)`);
     }

@@ -95,6 +95,8 @@ export type RowOutcome = {
   created: boolean;
   /** Created by an earlier run that stopped before its end: only what is still empty is written. */
   resumed: boolean;
+  /** An earlier run wrote its body. */
+  bodyWritten: boolean;
   generation: number;
   /** Null while a row is only planned (dry run). */
   rowId: RowId | null;
@@ -173,6 +175,7 @@ export type RowPlanEntry = {
   externalId: string;
   action: "create" | "update" | "unchanged" | "skip";
   resumed: boolean;
+  bodyWritten: boolean;
   generation: number;
   rowId: RowId | null;
   props: Record<PropertyId, unknown>;

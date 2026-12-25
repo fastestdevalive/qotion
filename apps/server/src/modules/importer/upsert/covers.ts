@@ -5,7 +5,7 @@ import { AppError } from "../../../errors.ts";
 import { FetchError } from "../../../infra/fetch/port.ts";
 import { downloadImageFile, isNotionHostedImage } from "../images.ts";
 import { createMutationId, updateMutationId, withMutationId } from "./refs.ts";
-import { importTimesOf } from "./rows.ts";
+import { editInstant } from "./rows.ts";
 import type { BodyPlan, ImportServiceDeps, RefBook, RowOutcome } from "./types.ts";
 
 export type CoverResult = Pick<BodyPlan, "files" | "warnings">;
@@ -116,9 +116,44 @@ const errorCode = (err: unknown): string => {
   throw err;
 };
 
-/** Writes one cover; returns the warning when it cannot be fetched or set. */
-async function writeCover(o: ApplyInput, { row, outcome, step }: CoverTarget): Promise<string | null> {
-  if (outcome.rowId === null) return null;
+type HeaderFields = { icon?: string; cover?: PageCover };
+
+/**
+ * Sets a page's icon and cover and returns what was written. Only a refresh replaces the ones that are there at that
+ * moment; otherwise one that someone set while the import runs stays. `instant` gives the last-edited instant to keep.
+ */
+export async function setHeader(
+  o: { deps: ImportServiceDeps; ctx: ServiceCtx; refresh: boolean },
+  { pageId, instant, ...fields }: HeaderFields & { pageId: PageId; instant?: (current?: string) => Date },
+): Promise<HeaderFields> {
+  const at = (current?: string) => (instant === undefined ? {} : { importUpdatedAt: instant(current) });
+  if (o.refresh) {
+    const current = instant === undefined ? undefined : (await o.deps.content.pages.get(o.ctx, { pageId })).page.updatedAt;
+    await o.deps.content.pages.patch(o.ctx, { pageId, ...fields, ...at(current) });
+    return fields;
+  }
+  for (;;) {
+    const { page } = await o.deps.content.pages.get(o.ctx, { pageId });
+    const missing: HeaderFields = {
+      ...(fields.icon === undefined || page.icon ? {} : { icon: fields.icon }),
+      ...(fields.cover === undefined || page.cover ? {} : { cover: fields.cover }),
+    };
+    if (Object.keys(missing).length === 0) return missing;
+    try {
+      await o.deps.content.pages.patch(o.ctx, { pageId, ...missing, ...at(page.updatedAt), ifMatch: page.version });
+      return missing;
+    } catch (err) {
+      // The page changed since it was read: look again.
+      if (!(err instanceof AppError) || err.code !== "STALE_VERSION") throw err;
+    }
+  }
+}
+
+type Written = { warning: string } | "set" | "kept";
+
+/** Writes one cover; a warning when it cannot be fetched or set, `kept` when the page has got its own meanwhile. */
+async function writeCover(o: ApplyInput, { row, outcome, step }: CoverTarget): Promise<Written> {
+  if (outcome.rowId === null) return "kept";
   const pageId = PageId.parse(outcome.rowId);
   const mutationId = (type: "file" | "cover"): string =>
     outcome.created && !o.refresh ? createMutationId(type, outcome.externalId, outcome.generation) : updateMutationId(o.runId, o.nextOrdinal());
@@ -137,34 +172,31 @@ async function writeCover(o: ApplyInput, { row, outcome, step }: CoverTarget): P
       });
       cover = { v: 1, kind: "file", fileId };
     } catch (err) {
-      return `cover of row ${outcome.externalId} could not be downloaded${errorCode(err)}`;
+      return { warning: `cover of row ${outcome.externalId} could not be downloaded${errorCode(err)}` };
     }
   }
-  // On a new row the cover is part of the import, so the row keeps Notion's last-edited instant.
-  const times = { createdTime: row.createdTime, lastEditedTime: row.lastEditedTime };
-  const importUpdatedAt = outcome.created ? importTimesOf(times, o.ctx.now).updatedAt : undefined;
+  const instant = (current?: string): Date => editInstant(row, current, o.ctx.now);
   try {
-    await o.deps.content.pages.patch(withMutationId(o.ctx, mutationId("cover")), {
-      pageId,
-      cover,
-      ...(importUpdatedAt === undefined ? {} : { importUpdatedAt }),
-    });
+    const written = await setHeader(
+      { ...o, ctx: withMutationId(o.ctx, mutationId("cover")) },
+      { pageId, cover, ...(outcome.created ? { instant } : {}) },
+    );
+    return written.cover === undefined ? "kept" : "set";
   } catch (err) {
     if (!(err instanceof AppError)) throw err;
-    return `cover of row ${outcome.externalId} could not be set${errorCode(err)}`;
+    return { warning: `cover of row ${outcome.externalId} could not be set${errorCode(err)}` };
   }
-  return null;
 }
 
 /** Sets the covers of new rows and, on a refresh, of live rows; a cover that cannot be fetched or set is reported. */
 export async function applyCovers(o: ApplyInput): Promise<CoverResult> {
   const result = emptyResult();
   for (const { row, outcome, step } of coverSteps(o)) {
-    const warning = step.kind === "invalid" ? step.warning : await writeCover(o, { row, outcome, step });
-    if (warning !== null) {
+    const written = step.kind === "invalid" ? step : await writeCover(o, { row, outcome, step });
+    if (typeof written === "object") {
       result.files.failed += 1;
-      result.warnings.push(warning);
-    } else if (step.kind !== "invalid") countCover(result, step.kind);
+      result.warnings.push(written.warning);
+    } else if (written === "set" && step.kind !== "invalid") countCover(result, step.kind);
   }
   return result;
 }
