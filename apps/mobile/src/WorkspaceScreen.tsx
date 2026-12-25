@@ -11,7 +11,10 @@ import { downloadScript, isDarkColor, parsePageMessage, redeemScript, WATCH_THEM
 import { signInWithBrowser } from "./signIn.ts";
 import { usePalette } from "./theme.ts";
 import { Unreachable } from "./Unreachable.tsx";
+import { useCrashRecovery } from "./useCrashRecovery.ts";
 import { useKeyboardVisible } from "./useKeyboardVisible.ts";
+
+const android = Platform.OS === "android";
 
 interface WorkspaceScreenProps {
   origin: string;
@@ -30,6 +33,7 @@ export function WorkspaceScreen({ origin, onChangeServer }: WorkspaceScreenProps
   const signingIn = useRef(false);
   const [pageUrl, setPageUrl] = useState(`${origin}/`);
   const [pageColor, setPageColor] = useState<string | null>(null);
+  const { view, reopen, onCrash } = useCrashRecovery(`${origin}/`);
   const color = pageColor ?? palette.background;
 
   useEffect(() => {
@@ -86,18 +90,20 @@ export function WorkspaceScreen({ origin, onChangeServer }: WorkspaceScreenProps
   }
 
   // iOS hands the safe areas and the keyboard to the page, which is laid out for them. Android pads around it.
-  const android = Platform.OS === "android";
   const padding = android
     ? { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: keyboardVisible ? 0 : insets.bottom }
     : null;
+
+  if (view.stopped) return <Unreachable reason="crashed" origin={origin} onRetry={() => reopen(pageUrl)} onChangeServer={onChangeServer} />;
 
   return (
     <KeyboardAvoidingView behavior="padding" enabled={android} style={[styles.fill, { backgroundColor: color }]}>
       <StatusBar style={isDarkColor(color) ? "light" : "dark"} />
       <View style={[styles.fill, padding]}>
         <WebView<object>
+          key={view.key}
           ref={web}
-          source={{ uri: `${origin}/` }}
+          source={{ uri: view.url }}
           style={{ backgroundColor: color }}
           originWhitelist={["*"]}
           applicationNameForUserAgent="QotionApp/0.1"
@@ -130,8 +136,8 @@ export function WorkspaceScreen({ origin, onChangeServer }: WorkspaceScreenProps
             }
           }}
           onFileDownload={({ nativeEvent }) => web.current?.injectJavaScript(downloadScript(nativeEvent.downloadUrl))}
-          onContentProcessDidTerminate={() => web.current?.reload()}
-          onRenderProcessGone={() => web.current?.reload()}
+          onContentProcessDidTerminate={() => onCrash(pageUrl)}
+          onRenderProcessGone={() => onCrash(pageUrl)}
           onMessage={onMessage}
         />
         {isSignInPage(pageUrl, origin) ? (
