@@ -7,7 +7,7 @@ import { downloadScript, isDarkColor, parsePageMessage, redeemScript, safeFileNa
 
 const ORIGIN = "https://notes.example.com";
 const originOf = (text: string): string | null => {
-  const parsed = parseAddress(text);
+  const parsed = parseAddress(text, false);
   return parsed.ok ? parsed.origin : null;
 };
 
@@ -21,6 +21,13 @@ test("an address becomes an origin", () => {
 test("addresses that cannot work are refused", () => {
   for (const text of ["", "http://notes.example.com", "http://192.168.1.4:3000", "ftp://x.example", "https://a:b@x.example", "https://", "javascript://x"]) {
     assert.equal(originOf(text), null, text);
+  }
+});
+
+test("development also accepts plain http on the home network", () => {
+  assert.deepEqual(parseAddress("http://192.168.1.4:4320", true), { ok: true, origin: "http://192.168.1.4:4320" });
+  for (const text of ["http://notes.example.com", "http://8.8.8.8", "http://192.168.1.4.evil.example", "http://172.32.0.1"]) {
+    assert.equal(parseAddress(text, true).ok, false, text);
   }
 });
 

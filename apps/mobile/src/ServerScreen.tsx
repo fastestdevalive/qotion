@@ -23,7 +23,7 @@ export function ServerScreen({ initial, onConnect, onCancel }: ServerScreenProps
   const [busy, setBusy] = useState(false);
 
   async function connect(): Promise<void> {
-    const parsed = parseAddress(address);
+    const parsed = parseAddress(address, __DEV__);
     if (!parsed.ok) return setError(parsed.message);
     setError(null);
     setBusy(true);

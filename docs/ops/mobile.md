@@ -33,6 +33,14 @@ adb reverse tcp:4319 tcp:4319
    ```
 4. Scan the QR code with the Camera app, then enter your server's `https://` address.
 
+Without an `https://` address, a relay on the computer can let that one phone or tablet in over the home network, for a quick test:
+
+```sh
+node scripts/tablet-relay.mjs <computer's address> <phone's address> 4319
+```
+
+Then enter `http://<computer's address>:4319` in the app, which accepts it only in Expo Go. Traffic is not encrypted, and with `TEST_AUTH=1` the phone needs no password, so stop the relay when you are done.
+
 Expo Go is for trying the app. It opens only while the computer runs `expo start`.
 
 ## Build it

@@ -7,13 +7,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { shareFile } from "./files.ts";
 import { destinationOf, isSignInPage } from "./navigation.ts";
-import { downloadScript, isDarkColor, parsePageMessage, redeemScript, WATCH_THEME } from "./page.ts";
+import { downloadScript, isDarkColor, parsePageMessage, redeemScript, URL_SUPPORT, WATCH_THEME } from "./page.ts";
 import { signInWithBrowser } from "./signIn.ts";
 import { usePalette } from "./theme.ts";
 import { Unreachable } from "./Unreachable.tsx";
 import { useCrashRecovery } from "./useCrashRecovery.ts";
 import { useKeyboardVisible } from "./useKeyboardVisible.ts";
 
+const PAGE_SCRIPTS = { injectedJavaScriptBeforeContentLoaded: URL_SUPPORT, injectedJavaScript: WATCH_THEME };
 const android = Platform.OS === "android";
 
 interface WorkspaceScreenProps {
@@ -107,7 +108,7 @@ export function WorkspaceScreen({ origin, onChangeServer }: WorkspaceScreenProps
           style={{ backgroundColor: color }}
           originWhitelist={["*"]}
           applicationNameForUserAgent="QotionApp/0.1"
-          injectedJavaScript={WATCH_THEME}
+          {...PAGE_SCRIPTS}
           sharedCookiesEnabled
           thirdPartyCookiesEnabled={false}
           contentInsetAdjustmentBehavior="never"

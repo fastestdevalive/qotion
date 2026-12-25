@@ -10,7 +10,7 @@ const SERVER_KEY = "qotion:v1:server";
 void SplashScreen.preventAutoHideAsync();
 
 async function loadServer(): Promise<string | null> {
-  const parsed = parseAddress((await AsyncStorage.getItem(SERVER_KEY).catch(() => null)) ?? "");
+  const parsed = parseAddress((await AsyncStorage.getItem(SERVER_KEY).catch(() => null)) ?? "", __DEV__);
   return parsed.ok ? parsed.origin : null;
 }
 

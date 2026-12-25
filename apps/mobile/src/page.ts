@@ -51,6 +51,9 @@ function literal(value: unknown): string {
   return JSON.stringify(value).replace(/[<\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
+/** iOS 16 has no `URL.canParse`, which the page uses when text is pasted. */
+export const URL_SUPPORT = `if (!URL.canParse) URL.canParse = function (url, base) { try { new URL(url, base); return true; } catch (e) { return false; } }; true;`;
+
 /** Reports the page's background colour, so the status bar and the area around the page match it. */
 export const WATCH_THEME = `(function () {
   var last = "";
