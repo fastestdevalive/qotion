@@ -33,8 +33,11 @@ export type ApplyMarkdownInput = {
 export type CreateFromBlocksInput = {
   pageId: PageId;
   blocks: readonly unknown[];
-  /** Write only into a page nobody has written on; otherwise the body stays and `written` is false. */
-  onlyIfBlank?: boolean;
+  /**
+   * Write only into a page nobody has written on; otherwise the body stays and `written` is false.
+   * `after` leaves the page's empty paragraph in place, so that keystrokes on their way into it are not lost.
+   */
+  onlyIfBlank?: "after" | "replace";
 };
 
 export type PlaceDatabaseBlockInput = DatabaseBlockAt & { pageId: PageId };
@@ -59,7 +62,9 @@ export function cloneXmlNodes(
   return out;
 }
 
-function applyBlocksToDoc(doc: Y.Doc, blocks: readonly DocBlock[], mode: "replace" | "append"): void {
+type WriteMode = "replace" | "append" | "after_blank";
+
+function applyBlocksToDoc(doc: Y.Doc, blocks: readonly DocBlock[], mode: WriteMode): void {
   const fragment = doc.getXmlFragment(DOC_FRAGMENT);
   if (mode === "replace") {
     fragment.delete(0, fragment.length);
@@ -77,21 +82,21 @@ function applyBlocksToDoc(doc: Y.Doc, blocks: readonly DocBlock[], mode: "replac
   const targetGroup = fragment.get(0);
   const sourceGroup = sourceFragment.get(0);
   if (targetGroup instanceof Y.XmlElement && sourceGroup instanceof Y.XmlElement) {
-    if (isBlankGroup(targetGroup)) targetGroup.delete(0, 1);
+    if (mode !== "after_blank" && isBlankGroup(targetGroup)) targetGroup.delete(0, 1);
     targetGroup.insert(targetGroup.length, cloneXmlNodes(sourceGroup.toArray()));
     return;
   }
   fragment.insert(fragment.length, cloneXmlNodes(sourceFragment.toArray()));
 }
 
-const blocksWrite = (pageId: PageId, blocks: readonly DocBlock[], mode: "replace" | "append") => ({
+const blocksWrite = (pageId: PageId, blocks: readonly DocBlock[], mode: WriteMode) => ({
   pageId,
   apply: (doc: Y.Doc) => applyBlocksToDoc(doc, blocks, mode),
 });
 
-function newBody({ pageId, blocks, onlyIfBlank = false }: CreateFromBlocksInput): BodyWrite {
-  const { apply } = blocksWrite(pageId, sanitizeBlocks(blocks), "replace");
-  return { pageId, apply: (doc) => (onlyIfBlank && !isBlankDoc(doc) ? false : apply(doc)) };
+function newBody({ pageId, blocks, onlyIfBlank }: CreateFromBlocksInput): BodyWrite {
+  const { apply } = blocksWrite(pageId, sanitizeBlocks(blocks), onlyIfBlank === "after" ? "after_blank" : "replace");
+  return { pageId, apply: (doc) => (onlyIfBlank !== undefined && !isBlankDoc(doc) ? false : apply(doc)) };
 }
 
 type PageWriteFacts = Parameters<typeof op<PlaceDatabaseBlockInput, void>>[1];

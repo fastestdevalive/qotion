@@ -3,7 +3,7 @@ import type { ServiceCtx } from "../../../db/ctx.ts";
 import { AppError } from "../../../errors.ts";
 import { FetchError } from "../../../infra/fetch/port.ts";
 import { downloadImageFile } from "../images.ts";
-import { sourceStep, type CoverResult, type CoverStep } from "./covers.ts";
+import { setHeader, sourceStep, type CoverResult, type CoverStep } from "./covers.ts";
 import { isUnfinished, notionExternalId, updateMutationId, withMutationId } from "./refs.ts";
 import type { ImportServiceDeps, RefBook } from "./types.ts";
 
@@ -110,12 +110,10 @@ export async function applyDatabaseHeader(o: ApplyInput): Promise<CoverResult> {
   const cover = await fetchedCover({ ...o, pageId }, step, out);
   if (icon === undefined && cover === undefined) return out;
   try {
-    await o.deps.content.pages.patch(withMutationId(o.ctx, updateMutationId(o.runId, o.nextOrdinal())), {
-      pageId: PageId.parse(pageId),
-      ...(icon === undefined ? {} : { icon }),
-      ...(cover === undefined ? {} : { cover }),
-    });
-    if (cover !== undefined && step !== null && step.kind !== "invalid") count(out, step);
+    const ctx = withMutationId(o.ctx, updateMutationId(o.runId, o.nextOrdinal()));
+    const fields = { ...(icon === undefined ? {} : { icon }), ...(cover === undefined ? {} : { cover }) };
+    const written = await setHeader({ ...o, ctx }, { pageId, ...fields });
+    if (written.cover !== undefined && step !== null && step.kind !== "invalid") count(out, step);
   } catch (err) {
     if (!(err instanceof AppError)) throw err;
     fail(out, `the database icon or cover could not be set (${err.code})`);

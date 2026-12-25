@@ -25,7 +25,9 @@ export const refGeneration = (ref: ExternalRef | null): number => ref?.meta?.gen
 export const generationFor = (ref: ExternalRef | null): number => (ref === null ? 0 : refGeneration(ref) + 1);
 
 /** Marked at its creation, cleared by the run that wrote the rest of it: true after a run that stopped in between. */
-export const isUnfinished = (ref: ExternalRef | null | undefined): boolean => ref?.meta?.bodyWritten === false;
+export const isUnfinished = (ref: ExternalRef | null | undefined): boolean => ref?.meta?.unfinished === true;
+
+export const hasBody = (ref: ExternalRef | null): boolean => ref?.meta?.bodyWritten === true;
 
 const MAX_CMID_LENGTH = 120;
 
@@ -45,7 +47,7 @@ export const withMutationId = (ctx: ServiceCtx, clientMutationId: string): Servi
   clientMutationId,
 });
 
-export const metaFor = (o: { generation?: number; bodyWritten?: boolean }): ExternalRefMeta =>
+export const metaFor = (o: { generation?: number; bodyWritten?: boolean; unfinished?: true }): ExternalRefMeta =>
   parseExternalRefMeta({ v: 1, ...o });
 
 export async function putRef(
@@ -54,6 +56,13 @@ export async function putRef(
   ref: { targetType: RefTarget; externalId: string; targetId: string; meta: ExternalRefMeta | null },
 ): Promise<void> {
   await externalRefs.upsert(ctx.workspaceId, { source: "notion", ...ref }, ctx.now);
+}
+
+/** Clears the unfinished mark once everything of the target is written. */
+export async function finishRef(externalRefs: ExternalRefsPort, ctx: ServiceCtx, { targetType, externalId }: Pick<ExternalRef, "targetType" | "externalId">): Promise<void> {
+  const ref = await externalRefs.find(ctx.workspaceId, targetType, externalId);
+  if (ref === null || ref.meta === null || !isUnfinished(ref)) return;
+  await putRef(externalRefs, ctx, { targetType, externalId, targetId: ref.targetId, meta: { ...ref.meta, unfinished: undefined } });
 }
 
 export async function loadRefBook(externalRefs: ExternalRefsPort, ctx: ServiceCtx): Promise<RefBook> {

@@ -1,8 +1,9 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import { DOC_LIMITS, type UserId, type WorkspaceId } from "@tn/core/contracts";
+import { DOC_FRAGMENT, DOC_LIMITS, type UserId, type WorkspaceId } from "@tn/core/contracts";
 import { FIXED_NOW } from "../../../../../test/harness/clock.ts";
+import { seedPageDoc } from "../../../../../test/harness/content.ts";
 import { closeTestDb, getTestDb } from "../../../../../test/harness/db.ts";
 import { systemCtx, type ServiceCtx } from "../../../../db/ctx.ts";
 import { activity } from "../../../../db/tables.ts";
@@ -236,6 +237,25 @@ describe("createDocWriter", () => {
     const serialized = JSON.stringify(yDocToBlocks(client.doc));
     expect(serialized).toContain("Structured block");
     expect(serialized).not.toContain("javascript:");
+  });
+
+  it("createFromBlocks(onlyIfBlank: after) keeps what someone is typing into the blank page", async () => {
+    const { pageId, owner, workspaceId } = await seedWorld();
+    await seedPageDoc(getTestDb().orm, { pageId, ydoc: seedDocState() });
+    // An open editor whose keystrokes have not reached the server yet.
+    const open = new Y.Doc();
+    Y.applyUpdate(open, seedDocState());
+    const [paragraph] = open.getXmlFragment(DOC_FRAGMENT).createTreeWalker((node) => node instanceof Y.XmlElement && node.nodeName === "paragraph");
+    if (!(paragraph instanceof Y.XmlElement)) throw new Error("the seed has a paragraph");
+    paragraph.insert(0, [new Y.XmlText("Typing")]);
+
+    const blocks = [{ id: "b-late", type: "paragraph", content: [{ type: "text", text: "Imported", styles: {} }], children: [] }];
+    expect(await writer.createFromBlocks(userCtx(owner.id, workspaceId), { pageId, blocks, onlyIfBlank: "after" })).toEqual({ written: true });
+
+    const [stored] = await getTestDb().orm.select().from(pageDocs).where(eq(pageDocs.pageId, pageId));
+    Y.applyUpdate(open, stored!.ydoc);
+    const text = yDocToBlocks(open).map((block) => JSON.stringify(block.content));
+    expect(text).toEqual([expect.stringContaining("Typing"), expect.stringContaining("Imported")]);
   });
 
   describe("a body write that does not happen", () => {

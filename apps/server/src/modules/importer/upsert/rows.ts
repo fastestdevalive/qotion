@@ -12,7 +12,7 @@ import type { ServiceCtx } from "../../../db/ctx.ts";
 import type { ExternalRef, PagesPort, RowService } from "../../content/index.ts";
 import { mapTargetValue } from "../map/values.ts";
 import { pageState } from "./target-state.ts";
-import { createMutationId, generationFor, isUnfinished, metaFor, notionExternalId, putRef, refGeneration, updateMutationId, withMutationId } from "./refs.ts";
+import { createMutationId, finishRef, generationFor, hasBody, isUnfinished, metaFor, notionExternalId, putRef, refGeneration, updateMutationId, withMutationId } from "./refs.ts";
 import type {
   Counts,
   ImportServiceDeps,
@@ -33,6 +33,21 @@ export function importTimesOf(times: NonNullable<RowPlanEntry["times"]>, now: Da
   const createdAt = new Date(Math.min(Date.parse(times.createdTime), now.getTime()));
   const edited = Date.parse(times.lastEditedTime ?? times.createdTime);
   return { createdAt, updatedAt: new Date(Math.min(Math.max(edited, createdAt.getTime()), now.getTime())) };
+}
+
+/**
+ * The last-edited instant of a row after the import wrote more of it: Notion's, as filling in a row is no edit, or
+ * that of a later edit in Qotion.
+ */
+export function editInstant(row: NotionRow, current: string | undefined, now: Date): Date {
+  const { updatedAt } = importTimesOf({ createdTime: row.createdTime, lastEditedTime: row.lastEditedTime }, now);
+  const edited = current === undefined ? 0 : Date.parse(current);
+  return new Date(Math.min(Math.max(updatedAt.getTime(), edited), now.getTime()));
+}
+
+/** A row as it is at this moment. */
+export async function readRow(rows: RowsLike, ctx: ServiceCtx, { collectionId, rowId }: { collectionId: CollectionId; rowId: RowId }): Promise<Row | undefined> {
+  return (await rows.list(ctx, { collectionId, limit: 1, ids: [rowId] })).rows[0];
 }
 
 const PEOPLE_TYPES: ReadonlySet<string> = new Set(["created_by", "last_edited_by"]);
@@ -75,7 +90,7 @@ function changedProps(existing: Row, mapped: Record<PropertyId, PropertyValue>):
 function createdEntry(row: NotionRow, byName: PropertyTargets, generation: number): RowPlanEntry {
   const externalId = notionExternalId(row.id);
   const mapped = mapRowProps(row, byName);
-  return { notionRowId: row.id, externalId, action: "create", resumed: false, generation, rowId: null, props: mapped.props, changed: {},
+  return { notionRowId: row.id, externalId, action: "create", resumed: false, bodyWritten: false, generation, rowId: null, props: mapped.props, changed: {},
     times: { createdTime: row.createdTime, lastEditedTime: row.lastEditedTime } };
 }
 
@@ -94,6 +109,7 @@ function liveEntry(o: {
     externalId: notionExternalId(o.row.id),
     action: Object.keys(changed).length === 0 ? "unchanged" : "update",
     resumed: isUnfinished(o.ref),
+    bodyWritten: hasBody(o.ref),
     generation: refGeneration(o.ref),
     rowId: RowId.parse(o.ref.targetId),
     props: mapped.props,
@@ -132,7 +148,7 @@ export async function planRows(o: {
     if (state === "trashed") {
       counts.skipped += 1;
       warnings.push(`row ${externalId} is in trash in Qotion; skipped`);
-      entries.push({ notionRowId: row.id, externalId, action: "skip", resumed: false, generation: 0, rowId: null, props: {}, changed: {} });
+      entries.push({ notionRowId: row.id, externalId, action: "skip", resumed: false, bodyWritten: false, generation: 0, rowId: null, props: {}, changed: {} });
       continue;
     }
     if (state === "missing" || ref === null) {
@@ -168,6 +184,7 @@ async function applyEntry(o: {
     state: entry.action === "skip" ? "trashed" : "live",
     created: entry.action === "create" || entry.resumed,
     resumed: entry.resumed,
+    bodyWritten: entry.bodyWritten,
     generation: entry.generation,
     rowId: entry.rowId,
     cover: entry.cover,
@@ -187,7 +204,7 @@ async function applyEntry(o: {
       targetType: "row",
       externalId: entry.externalId,
       targetId: rowId,
-      meta: metaFor({ generation: entry.generation, bodyWritten: false }),
+      meta: metaFor({ generation: entry.generation, bodyWritten: false, unfinished: true }),
     });
     return { ...base, rowId };
   }
@@ -219,8 +236,7 @@ export async function applyRows(o: {
 
 /** Clears the unfinished mark of the rows this run wrote, once their bodies, covers and files are in place. */
 export async function finishRows(o: { deps: ImportServiceDeps; ctx: ServiceCtx; outcomes: readonly RowOutcome[] }): Promise<void> {
-  for (const { created, rowId, externalId, generation } of o.outcomes) {
-    if (!created || rowId === null) continue;
-    await putRef(o.deps.externalRefs, o.ctx, { targetType: "row", externalId, targetId: rowId, meta: metaFor({ generation, bodyWritten: true }) });
+  for (const { created, externalId } of o.outcomes) {
+    if (created) await finishRef(o.deps.externalRefs, o.ctx, { targetType: "row", externalId });
   }
 }

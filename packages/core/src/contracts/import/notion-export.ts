@@ -206,7 +206,10 @@ export const ExternalRefMeta = z
   .object({
     v: z.literal(1),
     notionLastEdited: z.string().optional(),
+    /** Stays false on a row without text, so it does not tell whether a run was cut short. */
     bodyWritten: z.boolean().optional(),
+    /** Set when the target is created, gone once the run has written everything that belongs to it. */
+    unfinished: z.boolean().optional(),
     generation: z.number().int().nonnegative().optional(),
   })
   .meta({ id: "ExternalRefMetaV1", description: "Importer bookkeeping stored in external_refs.meta" });

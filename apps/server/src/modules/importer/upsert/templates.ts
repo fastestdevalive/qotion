@@ -2,7 +2,7 @@
 import { PageId, RowId, type CollectionId, type NotionExport, type NotionTemplate, type PropertyId, type PropertyValue } from "@tn/core/contracts";
 import type { ServiceCtx } from "../../../db/ctx.ts";
 import { applyBodies } from "./bodies.ts";
-import { createMutationId, generationFor, isUnfinished, metaFor, notionExternalId, putRef, refGeneration, updateMutationId, withMutationId } from "./refs.ts";
+import { createMutationId, generationFor, hasBody, isUnfinished, metaFor, notionExternalId, putRef, refGeneration, updateMutationId, withMutationId } from "./refs.ts";
 import { finishRows, mapRowProps } from "./rows.ts";
 import { pageState } from "./target-state.ts";
 import type { BodyPlan, ImportServiceDeps, PropertyTargets, RefBook, RowOutcome } from "./types.ts";
@@ -26,7 +26,7 @@ const templateExternalId = (id: string): string => `template:${notionExternalId(
 const titleOf = (template: NotionTemplate): string => template.name.slice(0, 2_000);
 
 /** `resumed`: an earlier run made it and stopped before its body was written. */
-type Target = { externalId: string; id: PageId; created: boolean; resumed: boolean; generation: number };
+type Target = { externalId: string; id: PageId; created: boolean; resumed: boolean; bodyWritten: boolean; generation: number };
 
 const setDefault = (o: TemplatesInput, templateId: PageId) =>
   o.deps.content.collections.setDefaultTemplate(withMutationId(o.ctx, updateMutationId(o.runId, o.nextOrdinal())), {
@@ -43,14 +43,14 @@ async function targetOf(o: TemplatesInput, template: NotionTemplate): Promise<Ta
   const state = ref === null ? "missing" : await pageState(deps.pages, ctx, PageId.parse(ref.targetId));
   const resumed = state === "live" && isUnfinished(ref);
   if (state === "trashed" || (state === "live" && !o.refresh && !resumed)) return null;
-  if (state === "live") return { externalId, id: PageId.parse(ref?.targetId), created: false, resumed, generation: refGeneration(ref) };
+  if (state === "live") return { externalId, id: PageId.parse(ref?.targetId), created: false, resumed, bodyWritten: hasBody(ref), generation: refGeneration(ref) };
   const generation = generationFor(ref);
   const { id } = await deps.content.collections.createTemplate(
     withMutationId(ctx, createMutationId("row", externalId, generation)),
     { collectionId, title: titleOf(template) },
   );
   if (template.isDefault) await setDefault(o, id);
-  return { externalId, id, created: true, resumed: false, generation };
+  return { externalId, id, created: true, resumed: false, bodyWritten: false, generation };
 }
 
 /** The title is the template's own (the page's), never a value. */
@@ -74,12 +74,12 @@ async function writeTemplate(o: TemplatesInput, template: NotionTemplate, { id, 
 async function applyTemplate(o: TemplatesInput, template: NotionTemplate): Promise<RowOutcome | null> {
   const target = await targetOf(o, template);
   if (target === null) return null;
-  const { externalId, id, created, resumed, generation } = target;
+  const { externalId, id, created, resumed, bodyWritten, generation } = target;
   // Only the body is missing from an unfinished template: its ref is saved after everything else.
   if (!resumed || o.refresh) await writeTemplate(o, template, target);
   // A run that fails before the ref is retried as a creation, so the default, icon and values are not lost.
-  if (created) await putRef(o.deps.externalRefs, o.ctx, { targetType: "row", externalId, targetId: id, meta: metaFor({ generation, bodyWritten: false }) });
-  return { notionRowId: template.id, externalId, state: "live", created: created || resumed, resumed, generation, rowId: RowId.parse(id) };
+  if (created) await putRef(o.deps.externalRefs, o.ctx, { targetType: "row", externalId, targetId: id, meta: metaFor({ generation, bodyWritten: false, unfinished: true }) });
+  return { notionRowId: template.id, externalId, state: "live", created: created || resumed, resumed, bodyWritten, generation, rowId: RowId.parse(id) };
 }
 
 /** Templates in Notion's order; their bodies are written like row bodies. */

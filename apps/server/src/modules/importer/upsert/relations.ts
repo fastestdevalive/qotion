@@ -5,7 +5,7 @@ import { AppError } from "../../../errors.ts";
 import { type LinkConfig, propertyRefId } from "../map/properties.ts";
 import type { CoverResult } from "./covers.ts";
 import { notionExternalId, updateMutationId, withMutationId } from "./refs.ts";
-import { importTimesOf, listAllRows } from "./rows.ts";
+import { editInstant, listAllRows, readRow } from "./rows.ts";
 import type { ImportServiceDeps, PropertyTargets, RefBook, RowOutcome } from "./types.ts";
 
 // Relations name other databases and other rows by Notion id, so they resolve through the external refs: a
@@ -128,13 +128,13 @@ type Write = { outcome: RowOutcome; rowId: RowId; row: NotionRow; props: Record<
 async function writeLinks(o: ApplyInput, { outcome, rowId, row, props, current }: Write): Promise<string[]> {
   const changed = Object.entries(props).filter(([id, ids]) => JSON.stringify(current?.[PropertyId.parse(id)]) !== JSON.stringify(ids));
   if (changed.length === 0) return [];
-  const times = { createdTime: row.createdTime, lastEditedTime: row.lastEditedTime };
+  const latest = outcome.created ? await readRow(o.deps.content.rows, o.ctx, { collectionId: o.collectionId, rowId }) : undefined;
   try {
     await o.deps.content.rows.patch(withMutationId(o.ctx, updateMutationId(o.runId, o.nextOrdinal())), {
       rowId,
       props: Object.fromEntries(changed),
       silent: true,
-      ...(outcome.created ? { importUpdatedAt: importTimesOf(times, o.ctx.now).updatedAt } : {}),
+      ...(outcome.created ? { importUpdatedAt: editInstant(row, latest?.updatedAt, o.ctx.now) } : {}),
     });
     return [];
   } catch (err) {
