@@ -10,6 +10,8 @@ export const Meta = z
       google: z.boolean(),
       testAuth: z.boolean(),
       mcp: z.boolean().optional(),
+      /** The phone app can sign in through the system browser. */
+      appSignIn: z.boolean().optional(),
     }),
   })
   .meta({

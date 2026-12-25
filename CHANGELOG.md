@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- An app for Android and iOS (`apps/mobile`), with sign-in through the phone's browser. See the [phone app guide](docs/ops/mobile.md).
+
 ## 0.0.1
 
 The first release of Qotion, a self-hosted, Notion-style workspace for teams. It is an early version: back up before you upgrade, and expect rough edges.

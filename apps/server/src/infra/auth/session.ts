@@ -14,6 +14,9 @@ export interface SessionBackend {
   findSession(sessionId: string): Promise<{ token: string; expiresAt: Date } | null>;
   findSessions?(sessionIds: readonly string[]): Promise<Array<{ id: string; expiresAt: Date }>>;
   deleteSessionByToken(token: string): Promise<void>;
+  createAppCode(userId: string, codeChallenge: string): Promise<string>;
+  /** Null when the code is refused. */
+  redeemAppCode(headers: Headers, input: { code: string; codeVerifier: string }): Promise<Headers | null>;
   signInSocial(
     headers: Headers,
     body: { callbackURL: string; newUserCallbackURL: string; errorCallbackURL: string },
@@ -58,6 +61,20 @@ async function liveIdsOneByOne(backend: SessionBackend, ids: string[], nowMs: nu
     }),
   );
   return new Set(results.filter((id): id is string => id !== null));
+}
+
+/** The phone app's sign-in codes (`app-sign-in.ts`), with a refusal mapped to our error. */
+function appCodes(backend: SessionBackend) {
+  return {
+    createAppCode: (userId: UserId, codeChallenge: string): Promise<string> =>
+      backend.createAppCode(userId, codeChallenge),
+
+    async redeemAppCode(headers: Headers, input: { code: string; codeVerifier: string }): Promise<Headers> {
+      const setCookie = await backend.redeemAppCode(headers, input);
+      if (setCookie === null) throw new AppError("INVALID_TOKEN");
+      return setCookie;
+    },
+  };
 }
 
 export function createSessionApi(opts: SessionApiOptions) {
@@ -112,6 +129,8 @@ export function createSessionApi(opts: SessionApiOptions) {
       out.append("set-cookie", expiredCookie(opts.sessionCookieName, opts.isProduction));
       return out;
     },
+
+    ...appCodes(backend),
 
     async googleSignIn(headers: Headers, next: string): Promise<{ url: string; setCookie: Headers }> {
       if (!opts.google) throw new AppError("NOT_FOUND");

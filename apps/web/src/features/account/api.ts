@@ -1,4 +1,6 @@
 import {
+  type AppSignInCodeRequest,
+  AppSignInCodeResponse,
   type DeviceAccount,
   GoogleSignInResponse,
   LastWorkspaceResponse,
@@ -22,6 +24,8 @@ export interface AccountApi {
   listAccounts(): Promise<readonly DeviceAccount[]>;
   testSignIn(email: string, name: string): Promise<TestSignInResponse>;
   googleSignIn(next: string): Promise<GoogleSignInResponse>;
+  /** The link that reopens the phone app signed in as this account. */
+  createAppCode(index: number, userId: UserId, request: AppSignInCodeRequest): Promise<AppSignInCodeResponse>;
   /** `userId` is the account the UI shows at `index`: a shifted index fails and moves, it never acts as another user (S1). */
   signOut(index: number, userId: UserId): Promise<void>;
   listWorkspaces(index: number, userId: UserId): Promise<readonly WorkspaceSummary[]>;
@@ -45,6 +49,10 @@ export function testSignIn(email: string, name: string): Promise<TestSignInRespo
 
 export function googleSignIn(next: string): Promise<GoogleSignInResponse> {
   return api().client.sendUnpinned("POST", "/api/v1/accounts/google", { next }, GoogleSignInResponse);
+}
+
+export function createAppCode(index: number, userId: UserId, request: AppSignInCodeRequest): Promise<AppSignInCodeResponse> {
+  return api().client.send("POST", "/api/v1/me/app-sign-in", request, AppSignInCodeResponse, { account: index, userId });
 }
 
 export function signOut(index: number, userId: UserId): Promise<void> {
@@ -80,6 +88,7 @@ export const accountApi: AccountApi = {
   listAccounts,
   testSignIn,
   googleSignIn,
+  createAppCode,
   signOut,
   listWorkspaces,
   listWorkspacesWithLast,

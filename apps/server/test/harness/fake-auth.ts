@@ -122,6 +122,14 @@ export function createFakeAuth(): FakeAuth {
       return new Headers();
     },
 
+    async createAppCode(): Promise<string> {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async redeemAppCode(): Promise<Headers> {
+      throw new AppError("INVALID_TOKEN");
+    },
+
     async googleSignIn(): Promise<{ url: string; setCookie: Headers }> {
       throw new AppError("NOT_FOUND");
     },

@@ -48,11 +48,15 @@ export interface Auth {
   signOut(headers: Headers, index: number, userId: UserId): Promise<Headers>;
   /** NOT_FOUND if unconfigured. */
   googleSignIn(headers: Headers, next: string): Promise<{ url: string; setCookie: Headers }>;
+  /** A single-use code (one minute) that signs the phone app in as `userId`, bound to a PKCE S256 challenge. */
+  createAppCode(userId: UserId, codeChallenge: string): Promise<string>;
+  /** Trades the code for a new session; returns its Set-Cookie headers. INVALID_TOKEN if it is unknown, used or not the caller's. */
+  redeemAppCode(headers: Headers, input: { code: string; codeVerifier: string }): Promise<Headers>;
   onUserCreated(fn: (user: AuthUser) => Promise<void>): void;
   onSessionRevoked(fn: (e: { userId: UserId; sessionId: string }) => Promise<void>): void;
   /** Invite-only: a missing gate or a throw denies. */
   setSignupGate(fn: SignupGate | null): void;
-  readonly capabilities: { google: boolean; testAuth: boolean; mcp?: boolean };
+  readonly capabilities: { google: boolean; testAuth: boolean; mcp?: boolean; appSignIn?: boolean };
   /** For openapi securitySchemes. */
   readonly sessionCookieName: string;
   /** Present when `oauth.enabled` is true. */

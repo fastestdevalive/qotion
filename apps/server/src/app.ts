@@ -165,7 +165,7 @@ async function registerHttp(
   await app.register(ctxPlugin, { auth: ports.auth, newId, clock: systemClock });
   await app.register(healthPlugin, { ready: () => isReady(db) });
   await app.register(metaPlugin, { version: env.version, capabilities: ports.auth.capabilities });
-  await app.register(identityRoutes({ auth: ports.auth, profile: createProfileService({ db }) }));
+  await app.register(identityRoutes({ auth: ports.auth, profile: createProfileService({ db }), expoGo: env.expoGo }));
   await app.register(workspacesRoutes({ service, access }));
   await app.register(prefsRoutes, { service: prefs });
   await members.register();
