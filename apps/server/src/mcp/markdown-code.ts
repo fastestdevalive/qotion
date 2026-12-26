@@ -62,9 +62,11 @@ function isCodeLine(line: string, s: State): boolean {
 
 /** A non-blank line outside code: opens a fence or an indented block, or is text. */
 function startsCode(line: string, body: string, s: State): boolean {
-  s.fence = openFence(body);
-  s.indented = s.fence === null && opensIndentedCode(line, s);
-  if (LIST_ITEM.test(body)) s.inList = true;
+  // A fence can start on the list marker's line. Its closing line has only indentation.
+  const content = body.replace(LIST_ITEM, "");
+  s.indented = opensIndentedCode(line, s);
+  s.fence = s.indented ? null : openFence(content);
+  if (!s.indented && content !== body) s.inList = true;
   else if (indentWidth(line) === 0) s.inList = false;
   s.prevBlank = false;
   const code = s.fence !== null || s.indented;

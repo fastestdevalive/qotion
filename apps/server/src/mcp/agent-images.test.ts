@@ -32,7 +32,10 @@ describe("findRemoteImages", () => {
   it.each([
     ["an inline code span", "Use `![x](https://h.example/c.png)` or ``![y](https://h.example/c.png)`` here"],
     ["an indented code block", "Example:\n\n    ![x](https://h.example/c.png)\n\tmore ![y](https://h.example/c.png)"],
+    ["a literal list fence in indented code", "    - ```md\n    ![x](https://h.example/c.png)"],
     ["a fence inside a blockquote", "> ```\n> ![x](https://h.example/c.png)\n> ```"],
+    ["a fence starting a list item", "- ```md\n  ![x](https://h.example/c.png)\n  ```"],
+    ["a quoted ordered list's fence", "> 1. ~~~md\n>    ![x](https://h.example/c.png)\n>    ~~~"],
     ["a four-backtick fence holding three", "````md\n```\n![x](https://h.example/c.png)\n```\n![y](https://h.example/c.png)\n````"],
     ["a backtick fence holding a tilde one", "```\n~~~\n![x](https://h.example/c.png)\n~~~\n![y](https://h.example/c.png)\n```"],
   ])("skips images in %s", (_label, md) => {
@@ -66,6 +69,15 @@ describe("findRemoteImages", () => {
 });
 
 describe("importRemoteImages", () => {
+  it("keeps a list item's fenced example intact and imports the attachment after it", async () => {
+    const storeRemoteFile = vi.fn(async () => FILE);
+    const example = '1. ```md\n   <file source="https://h.example/example.txt"/>\n   ```';
+    const markdown = `${example}\n\n<file source="https://h.example/real.txt">Notes</file>`;
+    const out = await importRemoteImages(envWith({ storeRemoteFile }), ctx, { pageId: PAGE, markdown, budget: imageBudget() });
+    expect(storeRemoteFile).toHaveBeenCalledExactlyOnceWith(ctx, PAGE, "https://h.example/real.txt", "Notes");
+    expect(out.markdown).toBe(`${example}\n\n<file source="${FILE}">Notes</file>`);
+  });
+
   it("points stored images at their files and keeps the rest as they were, with a warning", async () => {
     const storeRemoteImage = vi.fn(async (_ctx: ServiceCtx, _id: PageId, url: string) => {
       if (url.includes("bad")) throw new AppError("FILE_TYPE_MISMATCH", "the URL is not an image");
