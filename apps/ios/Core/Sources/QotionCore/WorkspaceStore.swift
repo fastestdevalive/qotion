@@ -132,9 +132,9 @@ public final class WorkspaceStore: ObservableObject {
     }
 
     public func load() async {
-        func tree() async throws { try await read("\(base)/pages/tree") { var s = stored; s.pages = $0.items("pages"); s.loaded = true; s.problem = nil; stored = s } }
-        func detail() async throws { try await read(base) { var s = stored; if let w: Workspace = $0.one("workspace") { s.workspace = w }; s.teams = $0.items("teams"); stored = s } }
-        func members() async throws { try await read("\(base)/members") { stored.members = $0.items("members") } }
+        @Sendable @MainActor func tree() async throws { try await read("\(base)/pages/tree") { var s = stored; s.pages = $0.items("pages"); s.loaded = true; s.problem = nil; stored = s } }
+        @Sendable @MainActor func detail() async throws { try await read(base) { var s = stored; if let w: Workspace = $0.one("workspace") { s.workspace = w }; s.teams = $0.items("teams"); stored = s } }
+        @Sendable @MainActor func members() async throws { try await read("\(base)/members") { stored.members = $0.items("members") } }
         async let a: Void = tree(), b: Void = detail(), c: Void = readFavorites(), d: Void = members()
         async let e: Void? = try? readDatabases()
         do { _ = try await (a, b, c, d) } catch let e as ApiError { if !stored.loaded { stored.problem = e.message } } catch {}
