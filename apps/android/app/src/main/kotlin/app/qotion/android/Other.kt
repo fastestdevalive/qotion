@@ -164,18 +164,25 @@ private fun ago(at: String) = formatAgo(at, Instant.now(), ZoneId.systemDefault(
         LazyColumn(Modifier.weight(1f)) {
             if (words.isEmpty()) item { Heading("Recently changed") }
             items(near, { "n" + it.id }) { p -> Hit(p.icon, p.title, p.parentPageId?.let { state.page(it)?.title } ?: state.teams.find { it.id == p.teamId }?.name, null, p.id in state.databaseIds) { nav.page(p.id) } }
-            items(hits.filter { h -> near.none { it.id == h.pageId } || h.snippet != null }, { "h" + it.pageId }) { h -> Hit(state.page(h.pageId)?.icon, h.title, h.parentTitle ?: state.teams.find { it.id == h.teamId }?.name, h.snippet, h.pageId in state.databaseIds) { nav.page(h.pageId) } }
+            items(hits.filter { h -> near.none { it.id == h.pageId } || h.snippet != null }, { "h" + it.pageId }) { h -> Hit(state.page(h.pageId)?.icon, h.title, h.parentTitle ?: state.teams.find { it.id == h.teamId }?.name, around(h.snippet, words), h.pageId in state.databaseIds) { nav.page(h.pageId) } }
             if (words.isNotEmpty() && !busy && near.isEmpty() && hits.isEmpty()) item { Empty(if (offline) "Offline: only titles on this phone can be searched." else "Nothing found for “$words”.", Icons.Search) }
             item { Box(Modifier.navigationBarsPadding()) }
         }
     }
 }
 
+/** The part of a found text that holds what was searched for, on one line. */
+private fun around(snippet: String?, words: String): String? {
+    val text = snippet?.replace(Regex("</?(b|mark|em)>"), "")?.replace(Regex("\\s+"), " ")?.trim() ?: return null
+    val at = text.indexOf(words.substringBefore(' '), ignoreCase = true)
+    return if (at < 50) text else "…" + text.substring(text.indexOf(' ', at - 30))
+}
+
 @Composable private fun Hit(icon: String?, title: String, where: String?, snippet: String?, database: Boolean, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 9.dp), Arrangement.spacedBy(12.dp)) {
     PageIcon(icon, 21.dp, database)
     Column(Modifier.weight(1f)) {
         T(title.ifEmpty { "New page" }, weight = FontWeight.Medium, lines = 1)
-        if (!snippet.isNullOrBlank()) T(snippet.replace(Regex("</?(b|mark|em)>"), ""), size = 14, color = colors.text2, lines = 2)
+        if (!snippet.isNullOrBlank()) T(snippet, size = 14, color = colors.text2, lines = 2)
         if (!where.isNullOrEmpty()) T(where, size = 13, color = colors.text3, lines = 1)
     }
 }

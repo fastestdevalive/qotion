@@ -6,6 +6,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import app.qotion.core.*
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -249,7 +250,7 @@ class DatabaseTest : AppDriver() {
         shot("17-row")
         tap("Cost")
         app.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog())).onFirst().performTextReplacement("99.5")
-        tap("Done")
+        app.onNode(hasText("Done") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         waitText("99.5")
         tap("Due")
         waitText("Include time")
@@ -266,8 +267,12 @@ class OtherScreensTest : AppDriver() {
         signIn()
         press("Search")
         waitText("Recently changed")
-        app.onNode(hasSetTextAction()).performTextInput("castle")
-        waitText("castle")
+        app.onNode(hasSetTextAction()).performTextInput("Lisbon")
+        waitText("Trip to Lisbon")
+        // The server indexes a page's text a little after it is written.
+        runBlocking { withTimeout(10_000) { while (store.search("lenses").hits.isEmpty()) delay(200) } }
+        app.onNode(hasSetTextAction()).performTextReplacement("lenses")
+        waitText("both")
         shot("19-search")
         back()
         press("Inbox")

@@ -4,7 +4,7 @@ plugins {
 }
 
 val rust = rootProject.file("../../native/qotion-doc")
-val jniLibs = layout.buildDirectory.dir("generated/jniLibs")
+val jniLibs = layout.buildDirectory.dir("rust-libs")
 
 /** The shared page library for phones. Needs Rust, cargo-ndk and the Android NDK. */
 val buildPageLibrary by tasks.registering(Exec::class) {
