@@ -52,6 +52,9 @@ class Database(
         if (mine.isEmpty()) s else s.copy(rows = s.rows.map { row -> mine[row.id]?.fold(row) { r, c -> r.copy(props = r.props + c.values) } ?: row })
     }.stateIn(scope, SharingStarted.Eagerly, DatabaseState())
 
+    /** The database as of this moment. [state] follows a little later. */
+    val now: DatabaseState get() = stored.value
+
     private val bundlePath = "$base/collections/$id" + (viewId?.let { "?viewId=$it" } ?: "")
     private val rowsKey = "$base/collections/$id/rows"
 
@@ -138,7 +141,7 @@ class Database(
 
     /** Adds a row the view will show. [values] win over what its filter asks for. */
     suspend fun addRow(view: ViewConfig?, ctx: QueryContext, values: Map<String, JsonElement> = emptyMap(), afterRowId: String? = null, templateId: String? = null): Row {
-        val s = state.value
+        val s = now
         val under = statusDefaults(s.defs)
         val wanted = defaultsFromFilter(view?.filter, s.schema, ctx, under = under, over = values) + values
         val body = jsonOf("props" to JsonObject(wanted), "afterRowId" to afterRowId?.let(::js), "templateId" to templateId?.let(::js))
@@ -164,7 +167,7 @@ class Database(
         scope.launch(Dispatchers.IO) {
             writing.withLock {
                 try {
-                    val mine = stored.value.view(viewId) ?: return@withLock
+                    val mine = now.view(viewId) ?: return@withLock
                     val saved = try {
                         api.put<ViewAnswer>("$base/views/$viewId", jsonOf("config" to mine.rawConfig), mine.version).view
                     } catch (e: ApiException) {
@@ -183,8 +186,8 @@ class Database(
     }
 
     suspend fun addView(name: String, type: ViewType, config: JsonObject? = null): View {
-        val visible = js(state.value.defs.map { it.id })
-        val body = jsonOf("name" to js(name), "type" to js(type.key), "config" to (config ?: jsonOf("visible" to visible)))
+        val visible = js(now.defs.map { it.id })
+        val body = jsonOf("name" to js(name), "type" to js(type.key), "config" to (config ?: jsonOf("visible" to visible)), "afterViewId" to (now.views.lastOrNull()?.config?.id?.let(::js) ?: JsonNull))
         val view = api.post<ViewAnswer>("$base/collections/$id/views", body).view
         stored.update { it.copy(views = it.views + view) }
         return view
@@ -204,7 +207,7 @@ class Database(
     }
 
     suspend fun saveProperty(propertyId: String, name: String, type: PropertyType, config: JsonObject) {
-        val current = stored.value.properties.find { it.def?.id == propertyId } ?: return
+        val current = now.properties.find { it.def?.id == propertyId } ?: return
         try {
             val saved = api.put<PropertyAnswer>("$base/properties/$propertyId", jsonOf("name" to js(name), "type" to js(type.key), "config" to config), current.version)
             stored.update { s -> s.copy(properties = s.properties.map { if (it.def?.id == propertyId) saved.property else it }) }
@@ -222,7 +225,7 @@ class Database(
 
     /** Adds an option to a select, multi-select or status, and returns it. */
     suspend fun addOption(propertyId: String, name: String): SelectOption {
-        val def = state.value.schema.getValue(propertyId)
+        val def = now.schema.getValue(propertyId)
         val used = def.options.map { it.color }.toSet()
         val option = SelectOption(java.util.UUID.randomUUID().toString(), name.trim().take(100), OPTION_COLORS.firstOrNull { it !in used } ?: OPTION_COLORS[def.options.size % OPTION_COLORS.size])
         saveOptions(def, def.options + option)

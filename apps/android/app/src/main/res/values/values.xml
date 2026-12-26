@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Qotion</string>
+    <color name="icon_back">#FFFFFF</color>
+    <color name="window">#FFFFFF</color>
+    <style name="Theme.Qotion" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window</item>
+    </style>
+</resources>

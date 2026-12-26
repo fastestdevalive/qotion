@@ -123,3 +123,23 @@ fun rollupKind(function: String): String = when (function) {
     "earliest_date", "latest_date" -> "date"
     else -> "number"
 }
+
+/** What a rollup can calculate, by name. */
+val ROLLUPS: Map<String, String> = linkedMapOf(
+    "show_original" to "Show original", "show_unique" to "Show unique values", "count_all" to "Count all", "count_values" to "Count values", "count_unique" to "Count unique values",
+    "count_empty" to "Count empty", "count_not_empty" to "Count not empty", "percent_empty" to "Percent empty", "percent_not_empty" to "Percent not empty", "checked" to "Checked",
+    "unchecked" to "Unchecked", "percent_checked" to "Percent checked", "sum" to "Sum", "average" to "Average", "median" to "Median", "min" to "Min", "max" to "Max", "range" to "Range",
+    "earliest_date" to "Earliest date", "latest_date" to "Latest date", "date_range" to "Date range",
+)
+
+/** The calculations that fit a property of the linked database. */
+fun rollupFunctionsFor(type: PropertyType): List<String> {
+    val always = ROLLUPS.keys.take(9)
+    return when (type) {
+        PropertyType.Relation, PropertyType.Rollup, PropertyType.Unknown -> emptyList()
+        PropertyType.Number, PropertyType.Formula -> always + listOf("sum", "average", "median", "min", "max", "range")
+        PropertyType.Date, PropertyType.CreatedTime, PropertyType.LastEditedTime -> always + listOf("earliest_date", "latest_date", "date_range")
+        PropertyType.Checkbox -> always + listOf("checked", "unchecked", "percent_checked")
+        else -> always
+    }
+}

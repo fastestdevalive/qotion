@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "qotion"
-include(":core")
+include(":core", ":app")

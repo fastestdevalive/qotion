@@ -32,6 +32,8 @@ data class WorkspaceState(
     val pages: List<Page> = emptyList(),
     val favorites: List<Favorite> = emptyList(),
     val members: List<Member> = emptyList(),
+    /** Ids of the databases, whose pages open as one. */
+    val databaseIds: Set<String> = emptySet(),
     val unread: Int = 0,
     val online: Boolean = true,
     val loaded: Boolean = false,
@@ -119,12 +121,17 @@ class WorkspaceStore(val api: Api, workspace: Workspace, val local: LocalStore?)
                 val detail = async { read<WorkspaceDetail>(base) { d -> stored.update { it.copy(workspace = d.workspace, teams = d.teams) } } }
                 val favorites = async { read<Favorites>("$base/favorites") { f -> stored.update { it.copy(favorites = f.items.sortedBy { x -> x.position }) } } }
                 val members = async { read<Members>("$base/members") { m -> stored.update { it.copy(members = m.members) } } }
+                launch { runCatching { readDatabases() } }
                 tree.await(); detail.await(); favorites.await(); members.await()
             }
         } catch (e: ApiException) {
             if (!stored.value.loaded) stored.update { it.copy(problem = e.message) }
         }
         runCatching { refreshUnread() }
+    }
+
+    private suspend fun readDatabases() = read<CollectionList>("$base/collections") { list ->
+        stored.update { it.copy(databaseIds = list.items.map { c -> c.id }.toSet()) }
     }
 
     private suspend fun refreshUnread() {
@@ -139,6 +146,7 @@ class WorkspaceStore(val api: Api, workspace: Workspace, val local: LocalStore?)
             delay(150)
             treeJob = null
             try {
+                readDatabases()
                 read<PageTree>("$base/pages/tree") { t -> stored.update { it.copy(pages = t.pages, loaded = true) } }
             } catch (_: ApiException) { }
         }
