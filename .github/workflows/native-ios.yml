@@ -21,7 +21,8 @@ defaults:
 jobs:
   app:
     name: Install file
-    runs-on: macos-15
+    # An Intel Mac, so that a shortage of one kind of Mac doesn't stop both jobs.
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -83,12 +84,12 @@ jobs:
         run: |
           brew install xcodegen
           xcodegen generate
-          xcodebuild build-for-testing -project Qotion.xcodeproj -scheme Qotion -destination "platform=iOS Simulator,name=iPad (10th generation)" \
+          xcodebuild build-for-testing -project Qotion.xcodeproj -scheme Qotion -destination "platform=iOS Simulator,OS=18.5,name=iPad (10th generation)" \
             -derivedDataPath build/derived CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > "$RUNNER_TEMP/try-build.log" 2>&1
           failed=0
           for device in "iPad (10th generation)" "iPhone 16"; do
             short="$(echo "$device" | tr -cd 'A-Za-z0-9')"
-            xcodebuild test-without-building -project Qotion.xcodeproj -scheme Qotion -destination "platform=iOS Simulator,name=$device" \
+            xcodebuild test-without-building -project Qotion.xcodeproj -scheme Qotion -destination "platform=iOS Simulator,OS=18.5,name=$device" \
               -derivedDataPath build/derived -resultBundlePath "$RUNNER_TEMP/$short.xcresult" -parallel-testing-enabled NO > "$RUNNER_TEMP/try-$short.log" 2>&1 || failed=1
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$short.xcresult" --output-path "$RUNNER_TEMP/pictures/$short" || true
           done
@@ -133,7 +134,7 @@ jobs:
           path: files
           merge-multiple: true
       - run: |
-          cd files
+          mkdir -p files && cd files
           echo "commit=$GITHUB_SHA app=${{ needs.app.result }} try=${{ needs.try.result }}" | tee status.txt
           zip -q logs.zip ./*.log || true
           gh release delete ios-build --cleanup-tag --yes || true
