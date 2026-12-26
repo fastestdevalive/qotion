@@ -1,0 +1,61 @@
+# The Xcode project is made from this file: brew install xcodegen, then xcodegen generate.
+name: Qotion
+options:
+  bundleIdPrefix: app.qotion
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+packages:
+  QotionCore:
+    path: Core
+targets:
+  Qotion:
+    type: application
+    platform: iOS
+    sources:
+      - App/Sources
+      - App/Assets.xcassets
+    dependencies:
+      - package: QotionCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.qotion.ios
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: build/Info.plist
+      properties:
+        CFBundleDisplayName: Qotion
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        # A server in the same house can be reached without https; anything else needs it.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Qotion connects to your Qotion server when it runs on your own network.
+  QotionUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [App/UITests]
+    dependencies:
+      - target: Qotion
+      - package: QotionCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+        PRODUCT_BUNDLE_IDENTIFIER: app.qotion.ios.uitests
+schemes:
+  Qotion:
+    build:
+      targets:
+        Qotion: all
+    test:
+      targets: [QotionUITests]

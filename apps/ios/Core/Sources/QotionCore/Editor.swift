@@ -163,7 +163,13 @@ public final class EditorState: ObservableObject {
         guard focused != spot else { return }
         focused = spot; nextStyle = nil; suggesting = nil
     }
-    public func ended(_ spot: Spot) { if focused == spot { focused = nil; suggesting = nil } }
+    /// Where the caret was when the keyboard went away, such as for a sheet.
+    public private(set) var left: (spot: Spot, from: Int, to: Int)?
+    public func ended(_ spot: Spot) {
+        guard focused == spot else { return }
+        if let f = fields[spot] { left = (spot, f.start, f.end) }
+        focused = nil; suggesting = nil
+    }
 
     public func placeCaret(_ caret: Caret?) { if let caret { placeCaret(Spot(caret.blockId), Int(caret.offset)) } }
 

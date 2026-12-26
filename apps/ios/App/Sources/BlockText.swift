@@ -322,6 +322,9 @@ struct SpotText: UIViewRepresentable {
         let view = BlockTextView(editor, spot)
         view.autocapitalizationType = look.mono ? .none : .sentences
         if look.mono { view.autocorrectionType = .no; view.smartQuotesType = .no; view.smartDashesType = .no; view.spellCheckingType = .no }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-fresh") { view.autocorrectionType = .no; view.spellCheckingType = .no }
+        #endif
         return view
     }
     func updateUIView(_ view: BlockTextView, context: Context) {

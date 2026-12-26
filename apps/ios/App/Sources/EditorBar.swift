@@ -197,7 +197,7 @@ struct EditorSheet: View {
     }
 
     var body: some View {
-        content.onAppear { if !asked { asked = true; if let spot = editor.focused, let f = editor.currentField { at = (spot, f.start, f.end) } } }
+        content.onAppear { if !asked { asked = true; if let spot = editor.focused, let f = editor.currentField { at = (spot, f.start, f.end) } else { at = editor.left } } }
     }
 
     @ViewBuilder private var content: some View {
