@@ -3,7 +3,7 @@ import Foundation
 public struct DatabaseState {
     public var collection: Collection?
     public var properties: [Property] = [] { didSet { defs = properties.map(\.def); schema = Schema(defs) } }
-    public var views: [View] = []
+    public var views: [DbView] = []
     /// In the database's own order.
     public var rows: [Row] = []
     /// Titles and icons of linked pages.
@@ -16,7 +16,7 @@ public struct DatabaseState {
     public private(set) var schema = Schema([])
 
     public var titleDef: PropertyDef? { defs.first { $0.type == .title } }
-    public func view(_ id: String?) -> View? { views.first { $0.id == id } ?? views.first }
+    public func view(_ id: String?) -> DbView? { views.first { $0.id == id } ?? views.first }
     public func row(_ id: String) -> Row? { rows.first { $0.id == id } }
     public func title(_ row: Row) -> String { titleDef.map { plainText(row.props[$0.id]) } ?? "" }
 }
@@ -37,7 +37,9 @@ public final class Database: ObservableObject {
     private let report: (ApiError) -> Void
     /// What the server said. `state` lays the changes still on their way over it.
     private var stored = DatabaseState() { didSet { overlay() } }
-    @Published public private(set) var state = DatabaseState()
+    @Published public private(set) var state = DatabaseState() { didSet { revision += 1 } }
+    /// Goes up with every change of `state`, so that work on it can be kept until the next one.
+    public private(set) var revision = 0
     private var loading: Task<Void, Never>?
     private var loadAgain = false
     private var writing: Task<Void, Never>?
@@ -195,11 +197,11 @@ public final class Database: ObservableObject {
             await before?.value
             guard let mine = stored.views.first(where: { $0.id == viewId }) else { return }
             do {
-                func save(_ config: ViewConfig, _ version: Int) async throws -> View {
-                    guard let v: View = try await api.put("\(base)/views/\(viewId)", ["config": config.doc], ifMatch: version).one("view") else { throw Api.unreadable }
+                func save(_ config: ViewConfig, _ version: Int) async throws -> DbView {
+                    guard let v: DbView = try await api.put("\(base)/views/\(viewId)", ["config": config.doc], ifMatch: version).one("view") else { throw Api.unreadable }
                     return v
                 }
-                let saved: View
+                let saved: DbView
                 do { saved = try await save(mine.config, mine.version) } catch let e as ApiError where e.code == "STALE_VERSION" {
                     guard let theirs = CollectionBundle(try await api.get(bundlePath))?.views.first(where: { $0.id == viewId }) else { throw e }
                     saved = try await save(change(theirs.config), theirs.version)
@@ -216,17 +218,17 @@ public final class Database: ObservableObject {
     }
 
     @discardableResult
-    public func addView(_ name: String, _ type: ViewType, _ config: JSON? = nil) async throws -> View {
+    public func addView(_ name: String, _ type: ViewType, _ config: JSON? = nil) async throws -> DbView {
         let last = stored.views.last?.id
         let body: JSON = ["name": .string(name), "type": .string(type.rawValue), "config": config ?? ["visible": .strings(stored.defs.map(\.id))], "afterViewId": last.map(JSON.string) ?? .null]
-        guard let v: View = try await api.post("\(base)/collections/\(id)/views", body).one("view") else { throw Api.unreadable }
+        guard let v: DbView = try await api.post("\(base)/collections/\(id)/views", body).one("view") else { throw Api.unreadable }
         if !stored.views.contains(where: { $0.id == v.id }) { stored.views.append(v) }
         return v
     }
 
     @discardableResult
-    public func duplicateView(_ viewId: String) async throws -> View {
-        guard let v: View = try await api.post("\(base)/views/\(viewId)/duplicate").one("view") else { throw Api.unreadable }
+    public func duplicateView(_ viewId: String) async throws -> DbView {
+        guard let v: DbView = try await api.post("\(base)/views/\(viewId)/duplicate").one("view") else { throw Api.unreadable }
         stored.views = (stored.views.filter { $0.id != v.id } + [v]).sorted { $0.position < $1.position }
         return v
     }

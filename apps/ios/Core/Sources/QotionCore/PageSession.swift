@@ -30,7 +30,9 @@ public final class PageSession: ObservableObject {
     private let local: LocalStore?
     private let editable: Bool
     public let doc: PageDoc
-    @Published public private(set) var state = PageState()
+    @Published public private(set) var state = PageState() { didSet { onChange() } }
+    /// Called after every change of `state`.
+    public var onChange: () -> Void = {}
     private var socket: Socket?
     private var refused = false
     private var closed = false
@@ -46,9 +48,10 @@ public final class PageSession: ObservableObject {
         state.unsent = local?.unsentPages().contains(pageId) == true
         doc.setUser(userId: api.userId, name: api.account.name, color: PageSession.color(of: api.userId))
         Task { [weak self] in
-            while let self, !self.closed {
-                if let beat = self.doc.heartbeat() { self.socket?.send(beat) }
+            while true {
                 await pause(15)
+                guard let self, !self.closed else { return }
+                if let beat = self.doc.heartbeat() { self.socket?.send(beat) }
             }
         }
     }

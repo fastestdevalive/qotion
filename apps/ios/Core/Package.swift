@@ -8,12 +8,15 @@ import Foundation
 let library = Context.packageDirectory + "/../../../native/qotion-doc/target/debug"
 let ffi: [Target] = [
     .systemLibrary(name: "qotion_docFFI", path: "Sources/QotionDocFFI"),
+    .target(name: "ObservingShim"),
 ]
+let shim: [Target.Dependency] = ["ObservingShim"]
 let link: [LinkerSetting] = [.unsafeFlags(["-L" + library, "-lqotion_doc", "-Xlinker", "-rpath", "-Xlinker", library])]
 #else
 let ffi: [Target] = [
     .binaryTarget(name: "qotion_docFFI", path: "Library/QotionDoc.xcframework"),
 ]
+let shim: [Target.Dependency] = []
 let link: [LinkerSetting] = []
 #endif
 
@@ -23,7 +26,7 @@ let package = Package(
     products: [.library(name: "QotionCore", targets: ["QotionCore"])],
     targets: ffi + [
         .target(name: "QotionDoc", dependencies: ["qotion_docFFI"], linkerSettings: link),
-        .target(name: "QotionCore", dependencies: ["QotionDoc"]),
+        .target(name: "QotionCore", dependencies: ["QotionDoc"] + shim),
         .testTarget(name: "QotionCoreTests", dependencies: ["QotionCore"]),
     ],
     swiftLanguageVersions: [.v5]

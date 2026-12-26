@@ -87,7 +87,8 @@ public struct Breadcrumb: Readable, Hashable, Identifiable {
 }
 
 public struct PageDetail: Readable {
-    public let page: Page, breadcrumbs: [Breadcrumb], canEdit: Bool, isDatabase: Bool
+    public var page: Page
+    public let breadcrumbs: [Breadcrumb], canEdit: Bool, isDatabase: Bool
     public init?(_ j: JSON) {
         guard let page: Page = j.one("page") else { return nil }
         self.page = page; breadcrumbs = j.items("breadcrumbs"); canEdit = j.flag("canEdit"); isDatabase = j.flag("isDatabase")
@@ -138,7 +139,7 @@ public struct Property: Readable {
     public init?(_ j: JSON) { guard let d = j["def"].flatMap(PropertyDef.init) else { return nil }; def = d; position = j.string("position"); version = j.int("version") }
 }
 
-public struct View: Readable, Hashable, Identifiable {
+public struct DbView: Readable, Hashable, Identifiable {
     public var config: ViewConfig
     public let position: String, hostPageId: String?
     public var version: Int
@@ -147,7 +148,7 @@ public struct View: Readable, Hashable, Identifiable {
 }
 
 public struct CollectionBundle: Readable {
-    public let collection: Collection, properties: [Property], views: [View]
+    public let collection: Collection, properties: [Property], views: [DbView]
     public init?(_ j: JSON) { guard let c: Collection = j.one("collection") else { return nil }; collection = c; properties = j.items("properties"); views = j.items("views") }
 }
 

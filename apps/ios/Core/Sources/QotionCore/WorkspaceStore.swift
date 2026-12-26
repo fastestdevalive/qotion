@@ -112,6 +112,9 @@ public final class WorkspaceStore: ObservableObject {
     public func report(_ e: Error) { if !(e is CancellationError) { message = Message(text: (e as? LocalizedError)?.errorDescription ?? "Something went wrong.") } }
     public func say(_ text: String, _ action: String? = nil, _ run: (() -> Void)? = nil) { message = Message(text: text, action: action, run: run) }
 
+    /// Runs a change that goes on when the screen that asked for it is gone. When it fails, says so.
+    public func run(_ work: @escaping @MainActor () async throws -> Void) { Task { await attempt(work) } }
+
     /// Runs a change; when it fails, says so and returns nil.
     @discardableResult
     public func attempt<T>(_ work: () async throws -> T) async -> T? { do { return try await work() } catch { report(error); return nil } }
@@ -211,6 +214,16 @@ public final class WorkspaceStore: ObservableObject {
 
     /// Title, icon, cover or width of a page.
     public func changePage(_ id: String, _ values: [String: JSON]) { outbox.add(id, nil, values) }
+
+    /// The address of a page in a browser.
+    public func webLink(_ pageId: String) -> String { "\(api.server.origin)/u/0/w/\(state.workspace.slug)/p/\(pageId)" }
+
+    /// The page a link to this Qotion server names.
+    public func pageInLink(_ link: String) -> String? {
+        guard link.hasPrefix("/") || link.hasPrefix(api.server.origin + "/"), let at = link.range(of: "/p/") else { return nil }
+        let id = link[at.upperBound...].prefix(36)
+        return UUID(uuidString: String(id)) == nil ? nil : String(id)
+    }
 
     @discardableResult
     public func createPage(_ teamId: String, parent: String? = nil, title: String? = nil) async throws -> Page {
