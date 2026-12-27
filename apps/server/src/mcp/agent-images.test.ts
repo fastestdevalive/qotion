@@ -36,10 +36,25 @@ describe("findRemoteImages", () => {
     ["a fence inside a blockquote", "> ```\n> ![x](https://h.example/c.png)\n> ```"],
     ["a fence starting a list item", "- ```md\n  ![x](https://h.example/c.png)\n  ```"],
     ["a quoted ordered list's fence", "> 1. ~~~md\n>    ![x](https://h.example/c.png)\n>    ~~~"],
+    ["a deeply indented fence inside an item", "- ~~~md\n      ~~~\n  ![x](https://h.example/c.png)\n  ~~~"],
+    ["an item with a tab after the marker", "-\t~~~md\n\t\t~~~\n\t![x](https://h.example/c.png)\n\t~~~"],
+    ["a quoted item with a tab stop", "> -\t~~~md\n>       ~~~\n>   ![x](https://h.example/c.png)\n>   ~~~"],
+    ["a fence ending with the list", "10. ~~~md\n    ![x](https://h.example/c.png)"],
+    ["an indented example after a marker", "-     ~~~md\n      ![x](https://h.example/c.png)"],
     ["a four-backtick fence holding three", "````md\n```\n![x](https://h.example/c.png)\n```\n![y](https://h.example/c.png)\n````"],
     ["a backtick fence holding a tilde one", "```\n~~~\n![x](https://h.example/c.png)\n~~~\n![y](https://h.example/c.png)\n```"],
   ])("skips images in %s", (_label, md) => {
     expect(findRemoteImages(`${md}\n\n![after](https://h.example/after.png)`)).toEqual(["https://h.example/after.png"]);
+  });
+
+  it("resumes imports at the next list item even without a closing fence", () => {
+    const md = "- ```md\n  ![code](https://h.example/code.png)\n- ![next](https://h.example/next.png)";
+    expect(findRemoteImages(md)).toEqual(["https://h.example/next.png"]);
+  });
+
+  it("accepts up to three extra spaces before a list item's closing fence", () => {
+    const md = "10. ~~~md\n    ![code](https://h.example/code.png)\n       ~~~\n    ![next](https://h.example/next.png)";
+    expect(findRemoteImages(md)).toEqual(["https://h.example/next.png"]);
   });
 
   it("still finds images in list items, their continuations and Notion's tab-indented children", () => {
