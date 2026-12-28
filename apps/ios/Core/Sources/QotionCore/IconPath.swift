@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// A drawing step of an icon, in the icon's own units.
 public enum PathStep: Equatable {

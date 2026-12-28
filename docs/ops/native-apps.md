@@ -17,6 +17,8 @@ native/scripts/ios-library.sh
 brew install xcodegen && cd apps/ios && xcodegen generate && open Qotion.xcodeproj
 ```
 
+An Intel Mac works too. To put the app on your own iPad or iPhone, add your Apple ID in Xcode under Settings > Accounts (a free one is enough), choose it as the team of the Qotion target under Signing & Capabilities, plug the device in, turn on Developer Mode on it under Settings > Privacy & Security, and press Run. If Xcode says the name `app.qotion.ios` is taken, change it in `project.yml` and generate the project again.
+
 Without a Mac, the workflow "Native iOS app" builds an unsigned `Qotion.ipa` and puts it on the `ios-build` pre-release, with pictures from a run in the simulator. A tool such as Sideloadly signs it with your own Apple ID and installs it. With a free Apple ID it stops opening after 7 days until it is installed again.
 
 ## Checks

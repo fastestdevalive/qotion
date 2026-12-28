@@ -165,7 +165,7 @@ public final class Server: @unchecked Sendable {
     @discardableResult
     public func send(_ request: URLRequest, upload: Data? = nil) async throws -> Data {
         let (data, response): (Data, HTTPURLResponse) = try await withCheckedThrowingContinuation { done in
-            let finish = { (data: Data?, response: URLResponse?, error: Error?) in
+            let finish = { @Sendable (data: Data?, response: URLResponse?, error: Error?) in
                 if let http = response as? HTTPURLResponse, error == nil { done.resume(returning: (data ?? Data(), http)) }
                 else if (error as? URLError)?.code == .cancelled { done.resume(throwing: CancellationError()) }
                 else { done.resume(throwing: ApiError(ApiError.network, "Can't reach your Qotion server. Check your connection.")) }

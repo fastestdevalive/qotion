@@ -263,8 +263,8 @@ final class BlockTextView: UITextView, UITextViewDelegate, SpotView, UIGestureRe
     }
     @objc private func undoPage() { editor.undo() }
     @objc private func redoPage() { editor.redo() }
-    @objc private func indentBlock() { if editor.find(spot.blockId)?.kind == "codeBlock" { editor.type("  ") } else if spot.cell == nil { editor.edit { $0.indent(blockId: spot.blockId) } } }
-    @objc private func outdentBlock() { if spot.cell == nil { editor.edit { $0.outdent(blockId: spot.blockId) } } }
+    @objc private func indentBlock() { if editor.find(spot.blockId)?.kind == "codeBlock" { editor.type("  ") } else if spot.cell == nil { editor.edit { _ = $0.indent(blockId: spot.blockId) } } }
+    @objc private func outdentBlock() { if spot.cell == nil { editor.edit { _ = $0.outdent(blockId: spot.blockId) } } }
 
     /// Up in the first line and Down in the last one go to the next text.
     private func arrows() -> [UIKeyCommand] {

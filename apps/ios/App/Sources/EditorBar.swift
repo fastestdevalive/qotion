@@ -90,16 +90,16 @@ struct EditorBar: View {
                         bar(.at, "Mention") { let before = field.flatMap { f in f.start == 0 ? nil : f.text.utf16[f.text.utf16.index(f.text.utf16.startIndex, offsetBy: f.start - 1)] }; editor.type(before == nil || before == 32 ? "@" : " @") }
                         if !selecting {
                             if editor.focused?.cell == nil, let block {
-                                bar(.doubleLeft, "Outdent", enabled: block.depth > 0) { editor.edit { $0.outdent(blockId: block.id) } }
-                                bar(.doubleRight, "Indent") { editor.edit { $0.indent(blockId: block.id) } }
+                                bar(.doubleLeft, "Outdent", enabled: block.depth > 0) { editor.edit { _ = $0.outdent(blockId: block.id) } }
+                                bar(.doubleRight, "Indent") { editor.edit { _ = $0.indent(blockId: block.id) } }
                             }
                             styles(style, false)
                         }
                         bar(.undo, "Undo", enabled: session.state.canUndo) { editor.undo() }
                         bar(.redo, "Redo", enabled: session.state.canRedo) { editor.redo() }
                         if let block {
-                            bar(.arrowUp, "Move up") { editor.edit { $0.moveByOne(blockId: block.id, down: false) } }
-                            bar(.arrowDown, "Move down") { editor.edit { $0.moveByOne(blockId: block.id, down: true) } }
+                            bar(.arrowUp, "Move up") { editor.edit { _ = $0.moveByOne(blockId: block.id, down: false) } }
+                            bar(.arrowDown, "Move down") { editor.edit { _ = $0.moveByOne(blockId: block.id, down: true) } }
                             bar(.comment, "Comment") { sheet = .comments(block.id) }
                             bar(.more, "Block menu") { sheet = .block(block.id) }
                         }
@@ -262,8 +262,8 @@ struct EditorSheet: View {
                     if block.hasText { MenuRow("Turn into", .reset) { part = .turn }; MenuRow("Color", .sun) { part = .color } }
                     if block.kind == "image" || block.kind == "file" { MenuRow("Replace", .import) { close(); onReplace(block.id, block.kind == "image" ? .photo : .file) }; MenuRow("Caption", .lines) { part = .caption } }
                     MenuRow("Duplicate", .copy) { close(); editor.edit { $0.duplicate(blockId: block.id) } }
-                    MenuRow("Move up", .arrowUp) { editor.edit { $0.moveByOne(blockId: block.id, down: false) } }
-                    MenuRow("Move down", .arrowDown) { editor.edit { $0.moveByOne(blockId: block.id, down: true) } }
+                    MenuRow("Move up", .arrowUp) { editor.edit { _ = $0.moveByOne(blockId: block.id, down: false) } }
+                    MenuRow("Move down", .arrowDown) { editor.edit { _ = $0.moveByOne(blockId: block.id, down: true) } }
                     MenuRow("Select blocks", .checkbox) { close(); hideKeyboard(); editor.picked = [block.id] }
                 }
                 MenuRow("Comment", .comment) { sheet = .comments(block.id) }
