@@ -20,7 +20,7 @@ The app uses a plain Google OAuth client, not the Firebase SDK, so there is no `
 3. Make a folder for Qotion and download the compose file into it:
    ```sh
    mkdir qotion && cd qotion
-   curl -fLO https://github.com/fastestdevalive/qotion/releases/download/v0.0.1/compose.yaml
+   curl -fLO https://github.com/fastestdevalive/qotion/releases/download/v0.0.2/compose.yaml
    ```
 4. Move the JSON file into that folder. Keep its name.
 
@@ -29,7 +29,7 @@ The file holds a secret: never commit it or paste it anywhere.
 ## 3. Create `.env`
 
 ```sh
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/config" ghcr.io/fastestdevalive/qotion:0.0.1 \
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/config" ghcr.io/fastestdevalive/qotion:0.0.2 \
   node setup/scripts/setup-env.ts --dir /config
 ```
 

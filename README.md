@@ -9,7 +9,7 @@
 <img src="https://img.shields.io/badge/license-MIT-191919?style=flat-square" alt="license: MIT">
 <img src="https://img.shields.io/badge/self--hosted-Docker-191919?style=flat-square" alt="self-hosted: Docker">
 <img src="https://img.shields.io/badge/MCP-built%20in-191919?style=flat-square" alt="MCP: built in">
-<img src="https://img.shields.io/badge/version-0.0.1-191919?style=flat-square" alt="version: 0.0.1">
+<img src="https://img.shields.io/badge/version-0.0.2-191919?style=flat-square" alt="version: 0.0.2">
 
 [Quick start](#quick-start) · [Features](#features) · [Architecture](#architecture) · [Connect Claude](#connect-claude) · [Docs](#documentation)
 
@@ -98,9 +98,9 @@ You need Docker with Compose and a [Google OAuth client](docs/ops/install.md#1-c
 
 ```sh
 mkdir qotion && cd qotion
-curl -fLO https://github.com/fastestdevalive/qotion/releases/download/v0.0.1/compose.yaml
+curl -fLO https://github.com/fastestdevalive/qotion/releases/download/v0.0.2/compose.yaml
 # move the Google client's JSON file into this folder, then:
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/config" ghcr.io/fastestdevalive/qotion:0.0.1 \
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/config" ghcr.io/fastestdevalive/qotion:0.0.2 \
   node setup/scripts/setup-env.ts --dir /config     # writes .env with fresh secrets
 docker compose up -d --wait
 ```

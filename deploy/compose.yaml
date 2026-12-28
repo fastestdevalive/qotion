@@ -21,14 +21,14 @@ services:
     restart: unless-stopped
 
   app:
-    image: ghcr.io/fastestdevalive/qotion:0.0.1
+    image: ghcr.io/fastestdevalive/qotion:0.0.2
     depends_on:
       db:
         condition: service_healthy
     env_file:
       - .env
     environment:
-      TN_VERSION: 0.0.1
+      TN_VERSION: 0.0.2
       DATABASE_URL: postgres://tn:${POSTGRES_PASSWORD:?run the setup command first}@db:5432/tn
       NODE_ENV: production
       # Set APP_URL in .env for any other address; it must then be https.
