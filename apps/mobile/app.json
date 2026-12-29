@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "Qotion",
+    "slug": "qotion",
+    "scheme": "qotion",
+    "version": "0.1.2",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#ffffff",
+    "ios": {
+      "bundleIdentifier": "app.qotion.mobile",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true },
+        "NSCameraUsageDescription": "Lets you add a photo to a page.",
+        "NSPhotoLibraryUsageDescription": "Lets you add photos to a page.",
+        "NSMicrophoneUsageDescription": "Lets you record a video to add to a page.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "app.qotion.mobile",
+      "versionCode": 3,
+      "adaptiveIcon": {
+        "backgroundColor": "#ffffff",
+        "foregroundImage": "./assets/adaptive-icon.png"
+      },
+      "allowBackup": false,
+      "blockedPermissions": ["android.permission.RECORD_AUDIO", "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.VIBRATE"]
+    },
+    "plugins": [
+      "./plugins/withLocalhostHttp.js",
+      "./plugins/withPageInsets.js",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 96,
+          "backgroundColor": "#ffffff",
+          "dark": { "image": "./assets/splash.png", "backgroundColor": "#191919" }
+        }
+      ]
+    ]
+  }
+}

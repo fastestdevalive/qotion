@@ -6,6 +6,7 @@ import { jwt, multiSession } from "better-auth/plugins";
 import { MAX_DEVICE_ACCOUNTS, UserId } from "@tn/core/contracts";
 import type { Db } from "../../db/client.ts";
 import * as identityTables from "../../modules/identity/tables.ts";
+import { appSignInPlugin } from "./app-sign-in.ts";
 import { SESSION_EXPIRES_IN_SECONDS, cookieConfig, deviceCookieHeader, sessionCookieName } from "./cookies.ts";
 import { buildOAuthMetadataFetcher, createOAuthOps, dcrBeforeHook, type OAuthBackend } from "./oauth.ts";
 import type { Auth, AuthOAuth, AuthUser, ConsentResolver, SignupGate } from "./port.ts";
@@ -128,6 +129,7 @@ function makeOAuthBetterAuth(opts: CreateAuthOptions, state: HookState, resolveC
     plugins: [
       multiSession({ maximumSessions: MAX_DEVICE_ACCOUNTS }),
       jwt(),
+      appSignInPlugin(),
       mcpAsPlugin(buildMcpPlugin(opts.appUrl, resolveClaim)),
       ...(opts.extraPlugins ?? []),
     ],
@@ -137,7 +139,7 @@ function makeOAuthBetterAuth(opts: CreateAuthOptions, state: HookState, resolveC
 function makePlainBetterAuth(opts: CreateAuthOptions, state: HookState) {
   return betterAuth({
     ...makeBaseAuthConfig(opts, state),
-    plugins: [multiSession({ maximumSessions: MAX_DEVICE_ACCOUNTS }), ...(opts.extraPlugins ?? [])],
+    plugins: [multiSession({ maximumSessions: MAX_DEVICE_ACCOUNTS }), appSignInPlugin(), ...(opts.extraPlugins ?? [])],
   });
 }
 
@@ -146,6 +148,8 @@ type OAuthBetterAuthInstance = ReturnType<typeof makeOAuthBetterAuth>;
 type SessionBetterAuth = {
   api: {
     listDeviceSessions(i: { headers: Headers }): Promise<Array<{ session: { id: string; userId: string; createdAt: Date | string }; user: { id: string; email: string; name: string; image?: string | null } }>>;
+    createAppSignInCode(i: { body: { userId: string; codeChallenge: string } }): Promise<{ code: string }>;
+    redeemAppSignInCode(i: { headers: Headers; body: { code: string; codeVerifier: string }; returnHeaders: true }): Promise<{ headers: Headers }>;
     signInSocial(i: { headers: Headers; body: { provider: "google"; disableRedirect: boolean; callbackURL?: string }; returnHeaders: true }): Promise<{ response: { url?: string }; headers: Headers }>;
   };
   $context: Promise<{
@@ -177,6 +181,17 @@ function createBackend(ba: SessionBetterAuth, cookieName: string): SessionBacken
     async deleteSessionByToken(token) {
       const ctx = await ba.$context;
       await ctx.internalAdapter.deleteSession(token);
+    },
+    async createAppCode(userId, codeChallenge) {
+      return (await ba.api.createAppSignInCode({ body: { userId, codeChallenge } })).code;
+    },
+    async redeemAppCode(headers, body) {
+      try {
+        return (await ba.api.redeemAppSignInCode({ headers, body, returnHeaders: true })).headers;
+      } catch (error) {
+        if (error instanceof APIError && error.status === "UNAUTHORIZED") return null;
+        throw error;
+      }
     },
     async signInSocial(headers, body) {
       const res = await ba.api.signInSocial({
@@ -279,7 +294,7 @@ export function createAuth(opts: CreateAuthOptions): Auth {
     setSignupGate: (fn) => {
       state.gate = fn;
     },
-    capabilities: { google: opts.google !== null, testAuth: opts.testAuth, mcp: oauthEnabled },
+    capabilities: { google: opts.google !== null, testAuth: opts.testAuth, mcp: oauthEnabled, appSignIn: true },
     sessionCookieName: cookieName,
     ...(oauthOps !== undefined ? { oauth: oauthOps } : {}),
   };

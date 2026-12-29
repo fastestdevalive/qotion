@@ -150,6 +150,8 @@ More in the [architecture reference](docs/ARCHITECTURE.md) and [decision records
 | [Tailscale](docs/ops/tailscale.md) | HTTPS for your team, checks, a dedicated name |
 | [Notion import](docs/ops/import.md) | Bringing a Notion database into Qotion |
 | [MCP](docs/ops/mcp.md) | Connecting Claude, Cursor and other agents |
+| [Phone app](docs/ops/mobile.md) | The Android and iOS app: installing, building, signing in |
+| [Native phone apps](docs/ops/native-apps.md) | The Kotlin and Swift apps: signing in, building, installing |
 | [Notifications](docs/ops/notifications.md) | Web Push keys and email |
 | [Architecture](docs/ARCHITECTURE.md) | How the code is organised, with [decision records](docs/adr/) |
 | [API reference](docs/api/v1.md) | The REST API |

@@ -32,6 +32,8 @@ export interface Env {
   google: { clientId: string; clientSecret: string } | null;
   signupMode: SignupMode;
   testAuth: { enabled: boolean };
+  /** Phone-app sign-in may also reopen Expo Go, which runs a development copy of the app. */
+  expoGo: boolean;
   mailer: MailerConfig;
   push: PushConfig;
   bus: "inprocess" | "pg";
@@ -81,6 +83,7 @@ const EnvSource = z.object({
   ...authEnvFields,
   TEST_AUTH: optional(z.enum(["0", "1", "true", "false"])),
   TEST_AUTH_TAILNET: optional(z.enum(["0", "1", "true", "false"])),
+  EXPO_GO: optional(z.enum(["0", "1", "true", "false"])),
   LOCAL_RELEASE: optional(z.enum(["0", "1", "true", "false"])),
   ...mailEnvFields,
   ...pushEnvFields,
@@ -139,6 +142,7 @@ function resolveBaseFields(s: z.infer<typeof EnvSource>, nodeEnv: Env["nodeEnv"]
     webMode,
     apiDocs,
     testAuthEnabled: s.TEST_AUTH === "1" || s.TEST_AUTH === "true",
+    expoGo: s.EXPO_GO === "1" || s.EXPO_GO === "true",
     bus: s.BUS ?? "inprocess",
     webDistDir: s.WEB_DIST_DIR ?? null,
     version: s.TN_VERSION ?? "0.0.0-dev",
@@ -188,6 +192,7 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     google: resolveGoogle(s, errors),
     signupMode: resolveSignupMode(s.SIGNUP_MODE, errors),
     testAuth: { enabled: base.testAuthEnabled },
+    expoGo: base.expoGo,
     mailer: resolveMailer(s, nodeEnv, errors),
     push: resolvePush(s, nodeEnv, errors),
     bus: base.bus,

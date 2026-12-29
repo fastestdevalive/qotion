@@ -11,3 +11,5 @@ data
 scripts/notion-raw
 test-results
 playwright-report
+# The phone app is not part of the server image.
+apps/mobile

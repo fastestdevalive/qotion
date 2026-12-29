@@ -1,5 +1,7 @@
 packages:
   - "apps/*"
+  # The phone app is an Expo project with its own npm lockfile and React version (see docs/ops/mobile.md).
+  - "!apps/mobile"
   - "packages/*"
 
 # Supply-chain: only install versions at least 7 days old (minutes).

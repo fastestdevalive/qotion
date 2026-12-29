@@ -9,6 +9,7 @@ export interface MetaOptions {
     google: boolean;
     testAuth: boolean;
     mcp?: boolean;
+    appSignIn?: boolean;
   };
 }
 
@@ -47,6 +48,7 @@ export const metaPlugin: FastifyPluginAsync<MetaOptions> = async (app, opts) => 
         google: opts.capabilities.google,
         testAuth: opts.capabilities.testAuth,
         ...(opts.capabilities.mcp !== undefined ? { mcp: opts.capabilities.mcp } : {}),
+        ...(opts.capabilities.appSignIn !== undefined ? { appSignIn: opts.capabilities.appSignIn } : {}),
       },
     }),
   );

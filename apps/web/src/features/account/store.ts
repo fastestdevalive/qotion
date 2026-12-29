@@ -1,4 +1,4 @@
-import type { DeviceAccount, UserId, WorkspaceSummary } from "@tn/core/contracts";
+import type { AppSignInCodeRequest, DeviceAccount, UserId, WorkspaceSummary } from "@tn/core/contracts";
 import { accountApi, type AccountApi } from "./api.ts";
 import { onSignedOut } from "./authChannel.ts";
 import { runSignedOut, watchSession, type SessionContext } from "./session.ts";
@@ -25,6 +25,8 @@ export interface AccountStore {
     loadMeta(): Promise<void>;
     signInTest(email: string, name: string): Promise<SignInTestResult>;
     signInGoogle(next: string): Promise<string>;
+    /** Returns the link that reopens the phone app signed in as `account`. */
+    createAppCode(account: DeviceAccount, request: AppSignInCodeRequest): Promise<string>;
     finishGoogle(input: { next: string | null; isNew: boolean }): Promise<string | null>;
     enterWorkspace(index: number, slug: string): Promise<void>;
     signOut(): Promise<void>;
@@ -159,6 +161,8 @@ export function createAccountStore(deps: { api?: AccountApi; watchSession?: bool
       },
       signInTest: (email, name) => runSignInTest(ctx, email, name),
       signInGoogle: async (next) => (await apiClient.googleSignIn(next)).url,
+      createAppCode: async (account, request) =>
+        (await apiClient.createAppCode(account.index, account.userId, request)).url,
       finishGoogle: (input) => runFinishGoogle(ctx, input),
       enterWorkspace: (index, slug) => runEnterWorkspace(ctx, index, slug),
       signOut: () => runSignOut(ctx),

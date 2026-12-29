@@ -103,6 +103,7 @@ function installFakeFetch(): void {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("AccountSwitcher", () => {
@@ -143,6 +144,22 @@ describe("AccountSwitcher", () => {
     await user.click(screen.getByRole("button", { name: /Ada's workspace/i }));
     expect(await screen.findByRole("button", { name: "Log out bob@test.local" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Log out of all accounts" })).toBeTruthy();
+  });
+
+  it.each([true, false])("offers Change server only inside the phone app (%s)", async (inApp) => {
+    installFakeFetch();
+    const postMessage = vi.fn();
+    if (inApp) vi.stubGlobal("ReactNativeWebView", { postMessage });
+    window.history.replaceState(null, "", "/u/0/w/ada-1a2b");
+    await accountStore.actions.enterWorkspace(0, "ada-1a2b");
+    const user = userEvent.setup();
+    render(<AccountSwitcher />);
+    await user.click(screen.getByRole("button", { name: /Ada's workspace/i }));
+    const button = screen.queryByRole("button", { name: "Change server" });
+    expect(button !== null).toBe(inApp);
+    if (button === null) return;
+    await user.click(button);
+    expect(postMessage).toHaveBeenCalledWith(JSON.stringify({ type: "change-server" }));
   });
 
   it("offline, disables log out and says why", async () => {

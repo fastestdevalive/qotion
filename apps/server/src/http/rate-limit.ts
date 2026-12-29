@@ -128,7 +128,7 @@ export function clientKey(ip: string): string {
 export function bucketFor(url: string): string {
   const path = canonicalPath(url);
   if (path === "/api/auth" || path.startsWith("/api/auth/")) return "auth";
-  if (path === "/api/v1/accounts/google" || path === "/api/test/sign-in") return "auth";
+  if (path === "/api/v1/accounts/google" || path === "/api/v1/accounts/app" || path === "/api/test/sign-in") return "auth";
   return "default";
 }
 

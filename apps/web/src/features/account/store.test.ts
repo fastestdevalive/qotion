@@ -67,6 +67,7 @@ function createFakeApi(overrides: Partial<AccountApi> = {}): AccountApi {
     listAccounts: vi.fn(async () => []),
     testSignIn: vi.fn(async () => ({ userId: USER_1, accountIndex: 0, created: true })),
     googleSignIn: vi.fn(async () => ({ url: "https://accounts.google.com/o/oauth2/v2/auth" })),
+    createAppCode: vi.fn(async () => ({ url: "qotion://auth?code=c" })),
     signOut: vi.fn(async () => undefined),
     listWorkspaces: vi.fn(async () => [WORKSPACE_PERSONAL]),
     getWorkspace: vi.fn(async () => WORKSPACE_DETAIL),

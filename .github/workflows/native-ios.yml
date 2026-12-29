@@ -1,0 +1,144 @@
+name: Native iOS app
+
+# Builds the iPhone and iPad app without a signature, tries it in the simulator against a real server, and puts both on a
+# pre-release named ios-build. Sign the .ipa with your own Apple ID to install it (docs/ops/native-apps.md).
+on:
+  push:
+    branches: ["claude/native-apps**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
+
+jobs:
+  app:
+    name: Install file
+    # An Intel Mac, so that a shortage of one kind of Mac doesn't stop both jobs.
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build the page library
+        run: native/scripts/ios-library.sh 2>&1 | tee "$RUNNER_TEMP/library.log"
+      - name: Build the app
+        working-directory: apps/ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild build -project Qotion.xcodeproj -scheme Qotion -configuration Release -sdk iphoneos -destination generic/platform=iOS \
+            -derivedDataPath build/derived CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO 2>&1 | tee "$RUNNER_TEMP/app.log"
+          mkdir -p build/ipa/Payload
+          cp -R build/derived/Build/Products/Release-iphoneos/Qotion.app build/ipa/Payload/
+          (cd build/ipa && zip -qry "$RUNNER_TEMP/Qotion.ipa" Payload)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: app
+          path: |
+            ${{ runner.temp }}/*.log
+            ${{ runner.temp }}/Qotion.ipa
+
+  try:
+    name: Try it in the simulator
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - name: Start a Qotion server
+        env:
+          NODE_ENV: development
+          HOST: 127.0.0.1
+          PORT: "4319"
+          DATABASE_URL: postgres://tn:tn@127.0.0.1:5432/tn
+          TEST_AUTH: "1"
+          MAILER: memory
+          PUSH: memory
+        run: |
+          brew install postgresql@17
+          pg="$(brew --prefix postgresql@17)/bin"
+          "$pg/initdb" -D "$RUNNER_TEMP/pg" -U tn --auth=trust > /dev/null
+          "$pg/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -w start
+          "$pg/createdb" -h 127.0.0.1 -U tn tn
+          pnpm install --frozen-lockfile
+          STORAGE="local:$RUNNER_TEMP/files" nohup pnpm dev:app > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 90); do curl -sf http://localhost:4319/api/v1/meta > /dev/null && break; sleep 2; done
+          curl -sf http://localhost:4319/api/v1/meta
+      - name: Build the page library
+        run: native/scripts/ios-library.sh > "$RUNNER_TEMP/library.log" 2>&1
+      - name: Use the app
+        working-directory: apps/ios
+        env:
+          TEST_RUNNER_QOTION_SERVER: http://localhost:4319
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild build-for-testing -project Qotion.xcodeproj -scheme Qotion -destination "platform=iOS Simulator,OS=18.5,name=iPad (10th generation)" \
+            -derivedDataPath build/derived CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > "$RUNNER_TEMP/try-build.log" 2>&1
+          failed=0
+          for device in "iPad (10th generation)" "iPhone 16"; do
+            short="$(echo "$device" | tr -cd 'A-Za-z0-9')"
+            xcodebuild test-without-building -project Qotion.xcodeproj -scheme Qotion -destination "platform=iOS Simulator,OS=18.5,name=$device" \
+              -derivedDataPath build/derived -resultBundlePath "$RUNNER_TEMP/$short.xcresult" -parallel-testing-enabled NO > "$RUNNER_TEMP/try-$short.log" 2>&1 || failed=1
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$short.xcresult" --output-path "$RUNNER_TEMP/pictures/$short" || true
+          done
+          exit $failed
+      - name: Name the pictures
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP" && mkdir -p pictures && python3 - <<'PY'
+          import json, os, re, pathlib
+          for m in pathlib.Path("pictures").glob("*/manifest.json"):
+              n = 0
+              for test in json.loads(m.read_text()):
+                  for a in test["attachments"]:
+                      n += 1
+                      f = m.parent / a["exportedFileName"]
+                      name = re.sub(r"_\d+_[0-9A-F-]{36}", "", a.get("suggestedHumanReadableName", f.name))
+                      if f.exists(): os.rename(f, m.parent / f"{n:03d}-{re.sub(r'[^A-Za-z0-9._-]', '_', name)}")
+          PY
+          zip -qr pictures.zip pictures
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: try
+          path: |
+            ${{ runner.temp }}/try-*.log
+            ${{ runner.temp }}/server.log
+            ${{ runner.temp }}/pictures.zip
+
+  publish:
+    name: Put it on the ios-build release
+    if: always()
+    needs: [app, try]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: files
+          merge-multiple: true
+      - run: |
+          mkdir -p files && cd files
+          echo "commit=$GITHUB_SHA app=${{ needs.app.result }} try=${{ needs.try.result }}" | tee status.txt
+          zip -q logs.zip ./*.log || true
+          gh release delete ios-build --cleanup-tag --yes || true
+          assets=(status.txt)
+          for f in Qotion.ipa logs.zip pictures.zip; do if [ -f "$f" ]; then assets+=("$f"); fi; done
+          gh release create ios-build --prerelease --target "$GITHUB_SHA" --title "iPhone and iPad test build" \
+            --notes "Unsigned test build. Install file: ${{ needs.app.result }}. Simulator run: ${{ needs.try.result }}." "${assets[@]}"

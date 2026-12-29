@@ -93,6 +93,8 @@ export default defineConfig(
     ignores: [
       "scripts/notion-raw/**", "**/dist/**", "**/node_modules/**", "docs/**", "test-results/**",
       "playwright-report/**", ".claude/**",
+      // Native projects that `expo prebuild` generates.
+      "apps/mobile/android/**", "apps/mobile/ios/**",
     ],
   },
   js.configs.recommended,

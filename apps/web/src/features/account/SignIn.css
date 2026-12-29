@@ -102,6 +102,11 @@
   text-align: center;
 }
 
+.sign-in__accounts {
+  display: grid;
+  gap: 10px;
+}
+
 .sign-in__google,
 .sign-in__submit {
   display: flex;
@@ -116,6 +121,12 @@
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
+}
+
+.sign-in__account-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sign-in__google {

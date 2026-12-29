@@ -17,7 +17,7 @@ export interface CtxPluginOptions {
  * The only `device` operations that may write: they run before any account exists (or on the device itself), so
  * there is no pin to give. Add a name here only with a security review; the boot guard reads this list.
  */
-export const DEVICE_WRITE_OPERATIONS: ReadonlySet<string> = new Set(["startGoogleSignIn"]);
+export const DEVICE_WRITE_OPERATIONS: ReadonlySet<string> = new Set(["startGoogleSignIn", "redeemAppSignInCode"]);
 
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 const ACCOUNT_INDEX_RE = /^[0-4]$/;
