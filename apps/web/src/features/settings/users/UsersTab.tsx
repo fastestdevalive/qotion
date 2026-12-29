@@ -1,7 +1,7 @@
 import { MIN_PASSWORD_LENGTH, type AdminUserSummary, type UserRole } from "@tn/core/contracts";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactElement } from "react";
 import { copyText } from "../../../common/clipboard/copyText.ts";
-import { toastStore } from "../../../common/ui/index.ts";
+import { ConfirmDialog, toastStore } from "../../../common/ui/index.ts";
 import { accountActions, useAccountStore } from "../../account/index.ts";
 import { SettingRow, SettingsGroup } from "../SettingRow.tsx";
 import { adminUsersApi, type Pin } from "./api.ts";
@@ -145,8 +145,9 @@ function UserRow(props: {
   isLastAdmin: boolean;
   busy: boolean;
   onAction(fn: () => Promise<unknown>, okMessage: string, selfAffected?: boolean): void;
+  onRequestDelete(): void;
 }): ReactElement {
-  const { u, pin, isSelf, isLastAdmin, busy, onAction } = props;
+  const { u, pin, isSelf, isLastAdmin, busy, onAction, onRequestDelete } = props;
   const nextRole: UserRole = u.role === "admin" ? "user" : "admin";
   return (
     <div className="admin-users__row">
@@ -171,11 +172,29 @@ function UserRow(props: {
         <button type="button" className="settings-btn" disabled={busy} onClick={() => onAction(() => adminUsersApi.revokeSessions(pin, u.id), "Sessions revoked", isSelf)}>
           Revoke sessions
         </button>
-        <button type="button" className="settings-btn" disabled={busy || isSelf || isLastAdmin} onClick={() => { if (window.confirm(`Delete user "${u.email}"? Their personal workspace and private notes in shared workspaces will be permanently deleted.`)) onAction(() => adminUsersApi.remove(pin, u.id), "User deleted"); }}>
+        <button type="button" className="settings-btn" disabled={busy || isSelf || isLastAdmin} onClick={onRequestDelete}>
           Delete
         </button>
       </div>
     </div>
+  );
+}
+
+function DeleteUserConfirm(props: {
+  user: AdminUserSummary;
+  onCancel(): void;
+  onConfirm(): void;
+}): ReactElement {
+  const { user, onCancel, onConfirm } = props;
+  return (
+    <ConfirmDialog
+      title={`Delete ${user.name}?`}
+      description={`This will permanently delete "${user.email}", their personal workspace, and their private notes in shared workspaces. This cannot be undone.`}
+      confirmLabel="Delete user"
+      danger
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    />
   );
 }
 
@@ -184,6 +203,7 @@ export function UsersTab(): ReactElement {
   const [users, setUsers] = useState<AdminUserSummary[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminUserSummary | null>(null);
 
   const account = current?.index;
   const userId = current?.user.userId;
@@ -246,11 +266,23 @@ export function UsersTab(): ReactElement {
               isLastAdmin={u.role === "admin" && !u.banned && activeAdminCount <= 1}
               busy={busy}
               onAction={(fn, msg, selfAffected) => void runAction(fn, msg, selfAffected)}
+              onRequestDelete={() => setDeleteTarget(u)}
             />
           ))}
           {error !== null ? <p className="admin-users__error" role="alert">{error}</p> : null}
         </div>
       </SettingsGroup>
+      {deleteTarget !== null ? (
+        <DeleteUserConfirm
+          user={deleteTarget}
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={() => {
+            const target = deleteTarget;
+            setDeleteTarget(null);
+            void runAction(() => adminUsersApi.remove(pin, target.id), "User deleted");
+          }}
+        />
+      ) : null}
     </div>
   );
 }
