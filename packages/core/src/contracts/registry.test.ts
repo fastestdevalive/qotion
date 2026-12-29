@@ -32,6 +32,8 @@ const INLINE_PARAMS = new Set([
   "NotificationPageParam",
   "PushStatusQuery",
   "InvitationIdParam",
+  "PasskeyIdParam",
+  "SessionIdParam",
   "GetNotificationQuery",
   "ListPageTemplatesQuery",
   "PageTemplateId",

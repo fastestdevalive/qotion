@@ -62,6 +62,7 @@ export function createPorts(deps: AppDeps, log: PortsLog, testMod: TestRoutesMod
         extraPlugins: testMod === null ? [] : [testMod.testAuthPlugin()],
         testAuth: testMod !== null,
         oauth: { enabled: true },
+        emailVerificationEnabled: env.mailer.kind !== "none",
       }),
   };
 }

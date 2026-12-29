@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EnvError, loadEnv } from "./env.ts";
+import { supportsPasskeys } from "./env-exposure.ts";
 
 const DB = "postgres://user:pw@127.0.0.1:5432/tn_x";
 const OK = {
@@ -49,5 +50,19 @@ describe("TEST_AUTH_TAILNET preview opt-in", () => {
     const got = refusedKeys(source);
     for (const key of keys) expect(got).toContain(key);
     expect(got).toContain(keys.includes("NODE_ENV") ? "NODE_ENV" : "TEST_AUTH");
+  });
+});
+
+describe("supportsPasskeys", () => {
+  it.each<[string, boolean]>([
+    ["https://notes.example.com", true],
+    ["https://box.tail1234.ts.net:8443", true],
+    ["http://localhost:3000", true],
+    ["http://notes.example.com", false],
+    ["http://127.0.0.1:3000", false],
+    ["https://192.168.1.20", false],
+    ["https://[fd7a:115c::1]", false],
+  ])("%s: %s", (appUrl, expected) => {
+    expect(supportsPasskeys(appUrl)).toBe(expected);
   });
 });

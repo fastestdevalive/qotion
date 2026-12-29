@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mcp } from "@better-auth/mcp";
+import { passkey } from "@better-auth/passkey";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { jwt, multiSession } from "better-auth/plugins";
@@ -13,6 +14,8 @@ export const auth = betterAuth({
   plugins: [
     multiSession(),
     jwt(),
+    passkey(),
+    { id: "passkey-host", schema: { passkey: { fields: { rpId: { type: "string", required: true } } } } },
     // @ts-expect-error -- upstream @better-auth/mcp 1.7.29 init() return type mismatch with BetterAuthPlugin
     mcp({
       loginPage: "/sign-in",

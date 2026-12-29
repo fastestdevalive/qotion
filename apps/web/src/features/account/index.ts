@@ -3,6 +3,7 @@ export { accountRoutes } from "./routes.ts";
 export { SessionExpiredBanner } from "./SessionExpiredBanner.tsx";
 export { accountActions, accountStore } from "./store.ts";
 export { useAccount, type ActiveAccount, useAccountStore } from "./useStore.ts";
+export { signInErrorText } from "./useSignIn.ts";
 export { useMcpAvailable } from "./useMcpAvailable.ts";
 export type { AccountState } from "./store.ts";
 export { AccountSwitcher } from "./switcher/index.ts";

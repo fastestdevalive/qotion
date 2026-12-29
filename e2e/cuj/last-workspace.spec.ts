@@ -8,7 +8,7 @@ test("restores the last-opened workspace on / and after sign-in", async ({ page,
   await page.goto("/sign-in");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Name").fill("Ada");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/u\/0\/w\/[^/]+$/);
 
   // Create and switch to a second workspace via the switcher.
@@ -35,7 +35,7 @@ test("restores the last-opened workspace on / and after sign-in", async ({ page,
     await secondPage.goto("/sign-in");
     await secondPage.getByLabel("Email").fill(email);
     await secondPage.getByLabel("Name").fill("Ada");
-    await secondPage.getByRole("button", { name: "Sign in" }).click();
+    await secondPage.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(secondPage).toHaveURL(new RegExp(`${sharedPath}$`));
   } finally {
     await secondContext.close();

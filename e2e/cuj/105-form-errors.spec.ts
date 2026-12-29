@@ -8,7 +8,7 @@ async function openSignIn(page: Page) {
   await page.goto("/sign-in");
   return {
     email: page.getByLabel("Email"),
-    submit: page.getByRole("button", { name: "Sign in" }),
+    submit: page.getByRole("button", { name: "Sign in", exact: true }),
   };
 }
 

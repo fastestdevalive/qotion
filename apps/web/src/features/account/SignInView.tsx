@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { useLocation } from "../../common/routing/index.ts";
 import { landingAfterSignIn, navigateAfterSignIn, oauthResumePath } from "./next.ts";
+import { SignInCard } from "./SignInCard.tsx";
 import { SignInNotices } from "./SignInNotices.tsx";
 import { accountActions } from "./store.ts";
 import { SignInOptions } from "./SignInOptions.tsx";
@@ -9,11 +10,14 @@ import { useAccountStore } from "./useStore.ts";
 import "./SignIn.css";
 
 const GOOGLE_MESSAGE = "Google sign-in didn't work. Please try again.";
+const EMAIL_TAKEN_MESSAGE =
+  "There is already an account with this email, and it isn't connected to Google. Sign in to it with your password or passkey instead.";
 
 function queryErrorMessage(code: string | null): string | null {
   if (code === null) return null;
   if (code === "account_limit") return LIMIT_MESSAGE;
   if (code === "google") return GOOGLE_MESSAGE;
+  if (code === "google_email_taken") return EMAIL_TAKEN_MESSAGE;
   return "Something went wrong signing you in. Please try again.";
 }
 
@@ -36,9 +40,9 @@ function useSignInActions(nextParam: string | null): SignInActions {
   }
 
   return {
+    ...base,
     submitting: base.submitting || submitting,
     submitError: submitError ?? base.submitError,
-    google: base.google,
     test: async (email, name) => {
       setSubmitError(null);
       setSubmitting(true);
@@ -53,7 +57,7 @@ function useSignInActions(nextParam: string | null): SignInActions {
   };
 }
 
-/** Sign-in page: Google is the only product login; the test form is dev-only. */
+/** Sign-in page: Google, passkeys or both, as the server offers; the test form is dev-only. */
 export function SignInView(): ReactElement {
   const location = useLocation();
   const meta = useAccountStore((s) => s.meta);
@@ -71,26 +75,14 @@ export function SignInView(): ReactElement {
   const unreachable = meta === null && status === "error" ? (bootError ?? "Could not reach the server.") : null;
 
   return (
-    <main className="sign-in">
-      <section className="sign-in__card" aria-labelledby="sign-in-title">
-        <div className="sign-in__brand">
-          <span className="sign-in__logo" aria-hidden="true">
-            Q
-          </span>
-          <span className="sign-in__wordmark">Qotion</span>
-        </div>
-        <h1 className="sign-in__title" id="sign-in-title">
-          Sign in to your workspace
-        </h1>
-        <p className="sign-in__subtitle">Notes and databases for your team.</p>
-        <SignInNotices
-          signedOut={signedOut}
-          error={displayError}
-          loading={loading}
-          bootError={unreachable}
-        />
-        <SignInOptions meta={meta} signIn={signIn} />
-      </section>
-    </main>
+    <SignInCard title="Sign in to your workspace" subtitle="Notes and databases for your team.">
+      <SignInNotices
+        signedOut={signedOut}
+        error={displayError}
+        loading={loading}
+        bootError={unreachable}
+      />
+      <SignInOptions meta={meta} signIn={signIn} />
+    </SignInCard>
   );
 }

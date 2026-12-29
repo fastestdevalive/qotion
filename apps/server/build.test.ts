@@ -37,6 +37,7 @@ describe("prod build", () => {
     expect(bundle).not.toMatch(/from\s+["']@tn\//);
     expect(bundle).not.toMatch(/import\(\s*["']@tn\//);
     expect(fs.existsSync(path.join(outdir, "migrations", "0000_init.sql"))).toBe(true);
+    for (const cli of ["import-notion.js", "setup-link.js"]) expect(fs.existsSync(path.join(outdir, cli)), cli).toBe(true);
   });
 
   it("exits 1 when a fixture entry references the test-routes marker unguarded", () => {

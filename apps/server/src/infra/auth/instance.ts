@@ -1,18 +1,28 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import crypto from "node:crypto";
 import { mcp } from "@better-auth/mcp";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { betterAuth, type BetterAuthPlugin } from "better-auth";
-import { jwt, multiSession } from "better-auth/plugins";
+import { jwt, multiSession, twoFactor } from "better-auth/plugins";
 import { MAX_DEVICE_ACCOUNTS, UserId } from "@tn/core/contracts";
 import type { Db } from "../../db/client.ts";
 import * as identityTables from "../../modules/identity/tables.ts";
+import type { SignupMode } from "../../env.ts";
+import { isLocalAppUrl, supportsPasskeys } from "../../env-exposure.ts";
+import { createEmailAuthOps } from "./auth-email.ts";
+import { headersForSessionToken, stripCookie, type BaCallContext } from "./auth-helpers.ts";
+import { createUserSessionOps } from "./auth-sessions.ts";
+import { finishPasswordSetupFlow } from "./auth-setup-password.ts";
+import { createTwoFactorOps } from "./auth-two-factor.ts";
 import { SESSION_EXPIRES_IN_SECONDS, cookieConfig, deviceCookieHeader, sessionCookieName } from "./cookies.ts";
+import { googleProvider, withEmailTaken } from "./google.ts";
+import { enforceGoogleTwoFactor } from "./google-two-factor.ts";
 import { buildOAuthMetadataFetcher, createOAuthOps, dcrBeforeHook, type OAuthBackend } from "./oauth.ts";
+import { createPasskeys } from "./passkeys.ts";
 import type { Auth, AuthOAuth, AuthUser, ConsentResolver, SignupGate } from "./port.ts";
 import { createSessionApi, toAuthUser, type SessionBackend } from "./session.ts";
 import { signupDecision } from "./signup.ts";
-import type { SignupMode } from "../../env.ts";
-import { isLocalAppUrl } from "../../env-exposure.ts";
 
 export interface CreateAuthOptions {
   db: Pick<Db, "orm">;
@@ -25,12 +35,14 @@ export interface CreateAuthOptions {
   extraPlugins?: BetterAuthPlugin[];
   testAuth: boolean;
   oauth?: { enabled: boolean };
+  emailVerificationEnabled?: boolean;
 }
 
 interface HookState {
   gate: SignupGate | null;
   userCreated: ((u: AuthUser) => Promise<void>)[];
   sessionRevoked: ((e: { userId: UserId; sessionId: string }) => Promise<void>)[];
+  suppressSessionRevoked: AsyncLocalStorage<boolean>;
 }
 
 /** Better Auth database hooks: the sign-up guard and the two event fan-outs. */
@@ -38,14 +50,15 @@ function buildHooks(opts: CreateAuthOptions, state: HookState) {
   return {
     user: {
       create: {
-        before: async (user: { email: string; emailVerified?: boolean | null }) => {
+        before: async (user: { email: string; emailVerified?: boolean | null }, ctx?: { path?: string } | null) => {
           const allowed = await signupDecision(opts.signupMode, user.email, {
             verified: user.emailVerified === true,
             gate: state.gate,
+            allowUnverified: opts.signupMode.kind === "open" && ctx?.path === "/sign-up/email",
           });
           if (!allowed) throw new APIError("FORBIDDEN", { code: "SIGNUP_CLOSED", message: "Sign-up is closed" });
         },
-        after: async (user: { id: string; email: string; name: string; image?: string | null }) => {
+        after: async (user: { id: string; email: string; name: string; image?: string | null; twoFactorEnabled?: boolean | null; emailVerified?: boolean | null }) => {
           const u = toAuthUser(user);
           for (const fn of state.userCreated) await fn(u);
         },
@@ -54,6 +67,7 @@ function buildHooks(opts: CreateAuthOptions, state: HookState) {
     session: {
       delete: {
         after: async (session: { id: string; userId: string }) => {
+          if (state.suppressSessionRevoked.getStore() === true) return;
           const e = { userId: UserId.parse(session.userId), sessionId: session.id };
           for (const fn of state.sessionRevoked) await fn(e);
         },
@@ -90,32 +104,23 @@ function buildMcpPlugin(appUrl: string, resolveClaim: () => ConsentResolver) {
   });
 }
 
-function makeBaseAuthConfig(opts: CreateAuthOptions, state: HookState) {
+function makeBaseAuthConfig(opts: CreateAuthOptions, state: HookState, orm = opts.db.orm) {
   return {
     baseURL: opts.appUrl,
     basePath: "/api/auth",
     secret: opts.secret,
-    database: drizzleAdapter(opts.db.orm, { provider: "pg", schema: identityTables }),
-    emailAndPassword: { enabled: false },
+    database: drizzleAdapter(orm, { provider: "pg", schema: identityTables }),
+    emailAndPassword: { enabled: true, minPasswordLength: 12, autoSignIn: true },
     account: { accountLinking: { enabled: false } },
-    // Sessions are resolved by listing the device cookies and never through BA's `getSession`, so BA's
-    // sliding refresh (`updateAge`) never runs: a session hard-expires `expiresIn` after sign-in.
-    // That is deliberate (no refresh path to secure); the window is long enough for weekly use.
     session: { cookieCache: { enabled: false }, expiresIn: SESSION_EXPIRES_IN_SECONDS },
-    // Only the Google callback is HTTP-reachable and our own limiter sits in front of it.
     rateLimit: { enabled: false },
-    socialProviders: opts.google ? { google: opts.google } : {},
+    socialProviders: opts.google ? { google: googleProvider(opts.google) } : {},
     trustedOrigins: [opts.appUrl],
-    advanced: {
-      // Row ids only; session tokens and verification values keep Better Auth's generator.
-      database: { generateId: () => opts.newId() },
-      ...cookieConfig(opts.isProduction),
-    },
+    advanced: { database: { generateId: () => opts.newId() }, ...cookieConfig(opts.isProduction) },
     databaseHooks: buildHooks(opts, state),
   };
 }
 
-// @better-auth/mcp 1.7.29's `init()` return type doesn't match BetterAuthPlugin; narrow via overload (no `as`).
 function mcpAsPlugin(p: ReturnType<typeof mcp>): Omit<ReturnType<typeof mcp>, "init"> & { init?: BetterAuthPlugin["init"] };
 function mcpAsPlugin(p: unknown): unknown {
   return p;
@@ -126,6 +131,7 @@ function makeOAuthBetterAuth(opts: CreateAuthOptions, state: HookState, resolveC
     ...makeBaseAuthConfig(opts, state),
     hooks: { before: dcrBeforeHook() },
     plugins: [
+      twoFactor({ issuer: "Qotion", allowPasswordless: true }),
       multiSession({ maximumSessions: MAX_DEVICE_ACCOUNTS }),
       jwt(),
       mcpAsPlugin(buildMcpPlugin(opts.appUrl, resolveClaim)),
@@ -137,15 +143,19 @@ function makeOAuthBetterAuth(opts: CreateAuthOptions, state: HookState, resolveC
 function makePlainBetterAuth(opts: CreateAuthOptions, state: HookState) {
   return betterAuth({
     ...makeBaseAuthConfig(opts, state),
-    plugins: [multiSession({ maximumSessions: MAX_DEVICE_ACCOUNTS }), ...(opts.extraPlugins ?? [])],
+    plugins: [
+      twoFactor({ issuer: "Qotion", allowPasswordless: true }),
+      multiSession({ maximumSessions: MAX_DEVICE_ACCOUNTS }),
+      ...(opts.extraPlugins ?? []),
+    ],
   });
 }
 
 type OAuthBetterAuthInstance = ReturnType<typeof makeOAuthBetterAuth>;
-
+type RawUser = { id: string; email: string; name: string; image?: string | null; twoFactorEnabled?: boolean | null; emailVerified?: boolean | null };
 type SessionBetterAuth = {
   api: {
-    listDeviceSessions(i: { headers: Headers }): Promise<Array<{ session: { id: string; userId: string; createdAt: Date | string }; user: { id: string; email: string; name: string; image?: string | null } }>>;
+    listDeviceSessions(i: { headers: Headers }): Promise<Array<{ session: { id: string; userId: string; createdAt: Date | string }; user: RawUser }>>;
     signInSocial(i: { headers: Headers; body: { provider: "google"; disableRedirect: boolean; callbackURL?: string }; returnHeaders: true }): Promise<{ response: { url?: string }; headers: Headers }>;
   };
   $context: Promise<{
@@ -154,12 +164,9 @@ type SessionBetterAuth = {
   }>;
 };
 
-/** Narrow Better Auth to the operations session.ts needs. */
 function createBackend(ba: SessionBetterAuth, cookieName: string): SessionBackend {
   return {
     async listDeviceSessions(headers) {
-      // BA treats any cookie whose name merely contains "_multi-" as a device session, and its signature
-      // does not bind the name. Hand it only our exact prefix, so a planted `x_multi-…` cookie is ignored.
       const cookie = deviceCookieHeader(headers.get("cookie"), cookieName);
       const scoped = new Headers(headers);
       if (cookie === "") scoped.delete("cookie");
@@ -179,13 +186,22 @@ function createBackend(ba: SessionBetterAuth, cookieName: string): SessionBacken
       await ctx.internalAdapter.deleteSession(token);
     },
     async signInSocial(headers, body) {
-      const res = await ba.api.signInSocial({
-        headers,
-        body: { provider: "google", disableRedirect: true, ...body },
-        returnHeaders: true,
-      });
+      const res = await ba.api.signInSocial({ headers, body: { provider: "google", disableRedirect: true, ...body }, returnHeaders: true });
       return { url: res.response.url ?? "", setCookie: res.headers };
     },
+  };
+}
+
+function makeHeadersForSession(backend: SessionBackend, secret: string, cookieName: string) {
+  return async (headers: Headers, sessionId: string): Promise<Headers> => {
+    const row = await backend.findSession(sessionId);
+    if (!row) return headers;
+    const withoutOldMulti = new Headers(headers);
+    const cleaned = stripCookie(headers.get("cookie"), `${cookieName}_multi-${row.token.toLowerCase()}`);
+    if (cleaned === "") withoutOldMulti.delete("cookie");
+    else withoutOldMulti.set("cookie", cleaned);
+    const sig = crypto.createHmac("sha256", secret).update(row.token).digest("base64");
+    return headersForSessionToken(withoutOldMulti, cookieName, encodeURIComponent(`${row.token}.${sig}`));
   };
 }
 
@@ -198,11 +214,6 @@ const OAUTH_ALLOWED_ROUTES = new Set([
   "GET /.well-known/oauth-protected-resource/mcp",
 ]);
 
-/**
- * The port forwards only what the app mounts: the Google callback, OAuth allowlist routes when OAuth
- * is enabled, and the test-auth endpoints when that plugin is on. Everything else is a 404 without
- * reaching Better Auth, so a careless route cannot expose its router.
- */
 function isHandleAllowed(request: Request, extraPrefixes: readonly string[], oauthEnabled: boolean): boolean {
   const { pathname } = new URL(request.url);
   if (request.method === "GET" && pathname === CALLBACK_PATH) return true;
@@ -210,7 +221,6 @@ function isHandleAllowed(request: Request, extraPrefixes: readonly string[], oau
   return request.method === "POST" && extraPrefixes.some((prefix) => pathname.startsWith(prefix));
 }
 
-/** Path prefixes of the extra (test-auth) plugins, so the literal lives only in the guarded plugin module. */
 function extraPrefixes(opts: CreateAuthOptions): string[] {
   if (!opts.testAuth) return [];
   return (opts.extraPlugins ?? []).map((plugin) => `/api/auth/${plugin.id}/`);
@@ -233,54 +243,64 @@ function isMcpResourceSupported(appUrl: string): boolean {
   return url.protocol === "https:" || (url.protocol === "http:" && isLocalAppUrl(appUrl));
 }
 
+function fanOutRevoked(state: HookState) {
+  return async (e: { userId: UserId; sessionId: string }): Promise<void> => {
+    for (const fn of state.sessionRevoked) await fn(e);
+  };
+}
+
+function fanOutCreated(state: HookState) {
+  return async (user: AuthUser): Promise<void> => {
+    for (const fn of state.userCreated) await fn(user);
+  };
+}
+
+function initBaInstance(opts: CreateAuthOptions, state: HookState) {
+  const oauthEnabled = opts.oauth?.enabled === true && (opts.isProduction || isMcpResourceSupported(opts.appUrl));
+  if (!oauthEnabled) return { ba: makePlainBetterAuth(opts, state), oauthOps: undefined, oauthEnabled };
+  const ref: { ops?: AuthOAuth & { resolveConsentClaim: ConsentResolver } } = {};
+  const ba = makeOAuthBetterAuth(opts, state, () => {
+    if (ref.ops === undefined) throw new Error("OAuth ops not initialized");
+    return ref.ops.resolveConsentClaim;
+  });
+  ref.ops = createOAuthOps({ db: opts.db, appUrl: opts.appUrl, secret: opts.secret, backend: createOAuthBackend(ba) });
+  return { ba, oauthOps: ref.ops, oauthEnabled };
+}
+
 export function createAuth(opts: CreateAuthOptions): Auth {
-  const state: HookState = { gate: null, userCreated: [], sessionRevoked: [] };
+  const state: HookState = { gate: null, userCreated: [], sessionRevoked: [], suppressSessionRevoked: new AsyncLocalStorage() };
   const prefixes = extraPrefixes(opts);
-  const requestedOAuth = opts.oauth?.enabled === true;
-  const oauthEnabled = requestedOAuth && (opts.isProduction || isMcpResourceSupported(opts.appUrl));
-  if (requestedOAuth && !oauthEnabled) {
-    console.warn(`MCP OAuth disabled: APP_URL (${opts.appUrl}) is neither HTTPS nor loopback in non-production`);
-  }
-  let oauthOps: (AuthOAuth & { resolveConsentClaim: ConsentResolver }) | undefined;
-  let ba: OAuthBetterAuthInstance | ReturnType<typeof makePlainBetterAuth>;
-  if (oauthEnabled) {
-    const oauthBa = makeOAuthBetterAuth(opts, state, () => {
-      if (oauthOps === undefined) throw new Error("OAuth ops not initialized");
-      return oauthOps.resolveConsentClaim;
-    });
-    oauthOps = createOAuthOps({
-      db: opts.db,
-      appUrl: opts.appUrl,
-      secret: opts.secret,
-      backend: createOAuthBackend(oauthBa),
-    });
-    ba = oauthBa;
-  } else {
-    ba = makePlainBetterAuth(opts, state);
-  }
+  const { ba, oauthOps, oauthEnabled } = initBaInstance(opts, state);
   const cookieName = sessionCookieName(opts.isProduction);
   const backend = createBackend(ba, cookieName);
-
-  const sessions = createSessionApi({
-    backend,
-    google: opts.google !== null,
-    isProduction: opts.isProduction,
-    sessionCookieName: cookieName,
-  });
-
+  const callCtx: BaCallContext = { ba, baseUrl: opts.appUrl };
+  const emailOps = createEmailAuthOps(callCtx, { cookieName, isProduction: opts.isProduction });
+  const onCreated = fanOutCreated(state);
+  const onRevoked = fanOutRevoked(state);
+  const passkeys = !supportsPasskeys(opts.appUrl) ? undefined : createPasskeys({ ...opts, baseConfig: (orm) => makeBaseAuthConfig(opts, state, orm), onUserCreated: onCreated });
+  const googleTwoFactorDeps = { db: opts.db, secret: opts.secret, isProduction: opts.isProduction, sessionCookieName: cookieName, newId: opts.newId };
   return {
     handle: async (request) => {
       if (!isHandleAllowed(request, prefixes, oauthEnabled)) return new Response("Not found", { status: 404 });
-      return ba.handler(request);
+      const res = await withEmailTaken(() => ba.handler(request));
+      return new URL(request.url).pathname === CALLBACK_PATH ? enforceGoogleTwoFactor(googleTwoFactorDeps, res) : res;
     },
-    ...sessions,
+    ...createSessionApi({ backend, google: opts.google !== null, isProduction: opts.isProduction, sessionCookieName: cookieName }),
+    headersForSession: makeHeadersForSession(backend, opts.secret, cookieName),
+    ...emailOps,
+    ...createUserSessionOps(opts.db, onRevoked),
+    ...createTwoFactorOps(callCtx, { cookieName, isProduction: opts.isProduction, runWithSessionRotation: (fn) => state.suppressSessionRevoked.run(true, fn) }),
+    finishPasswordSetup: (headers, input) => finishPasswordSetupFlow(
+      { db: opts.db, baseConfig: (orm) => makeBaseAuthConfig(opts, state, orm), onUserCreated: onCreated, signInEmail: (h, b) => emailOps.signInEmail(h, b), onSessionsRevoked: async (userId, ids) => { for (const sessionId of ids) await onRevoked({ userId, sessionId }); } },
+      headers,
+      input,
+    ),
     onUserCreated: (fn) => void state.userCreated.push(fn),
     onSessionRevoked: (fn) => void state.sessionRevoked.push(fn),
-    setSignupGate: (fn) => {
-      state.gate = fn;
-    },
-    capabilities: { google: opts.google !== null, testAuth: opts.testAuth, mcp: oauthEnabled },
+    setSignupGate: (fn) => { state.gate = fn; },
+    capabilities: { google: opts.google !== null, testAuth: opts.testAuth, mcp: oauthEnabled, passkey: passkeys !== undefined, emailPassword: true, twoFactor: true, allowSignup: opts.signupMode.kind === "open", emailVerification: opts.emailVerificationEnabled === true },
     sessionCookieName: cookieName,
     ...(oauthOps !== undefined ? { oauth: oauthOps } : {}),
+    ...(passkeys !== undefined ? { passkeys } : {}),
   };
 }

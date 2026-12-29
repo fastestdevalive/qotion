@@ -1,9 +1,12 @@
 import {
+  AuthSignInResponse,
   type DeviceAccount,
+  FinishPasswordSetupResponse,
   GoogleSignInResponse,
   LastWorkspaceResponse,
   Meta,
   MeResponse,
+  type SetupAccount,
   TestSignInResponse,
   WorkspaceDetail,
   type UserId,
@@ -45,6 +48,26 @@ export function testSignIn(email: string, name: string): Promise<TestSignInRespo
 
 export function googleSignIn(next: string): Promise<GoogleSignInResponse> {
   return api().client.sendUnpinned("POST", "/api/v1/accounts/google", { next }, GoogleSignInResponse);
+}
+
+export function signUpEmail(name: string, email: string, password: string): Promise<AuthSignInResponse> {
+  return api().client.sendUnpinned("POST", "/api/v1/accounts/sign-up", { name, email, password }, AuthSignInResponse);
+}
+
+export function signInEmail(email: string, password: string): Promise<AuthSignInResponse> {
+  return api().client.sendUnpinned("POST", "/api/v1/accounts/sign-in", { email, password }, AuthSignInResponse);
+}
+
+export function verifyTwoFactorLogin(code: string, isBackupCode: boolean): Promise<AuthSignInResponse> {
+  return api().client.sendUnpinned("POST", "/api/v1/accounts/two-factor/verify", { code, isBackupCode }, AuthSignInResponse);
+}
+
+export function verifyEmail(token: string): Promise<void> {
+  return api().client.sendUnpinned("POST", "/api/v1/accounts/verify-email", { token }, EmptyResponse);
+}
+
+export function finishPasswordSetup(input: { token: string; password: string; account?: SetupAccount }): Promise<FinishPasswordSetupResponse> {
+  return api().client.sendUnpinned("POST", "/api/v1/setup/password", input, FinishPasswordSetupResponse);
 }
 
 export function signOut(index: number, userId: UserId): Promise<void> {

@@ -94,21 +94,21 @@ Qotion comes with a template for each of these setups: open **Templates** in the
 
 ## Quick start
 
-You need Docker with Compose and a [Google OAuth client](docs/ops/install.md#1-create-the-google-oauth-client) for sign-in.
+You need Docker with Compose. You sign in with a passkey: Touch ID, Windows Hello or your phone.
 
 ```sh
 mkdir qotion && cd qotion
 curl -fLO https://github.com/fastestdevalive/qotion/releases/latest/download/compose.yaml
-# move the Google client's JSON file into this folder, then:
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/config" "$(grep -o 'ghcr.io/[^ ]*' compose.yaml)" \
   node setup/scripts/setup-env.ts --dir /config     # writes .env with fresh secrets
 docker compose up -d --wait
+docker compose logs app | grep /setup             # shows the link that creates your account
 ```
 
-Open `http://localhost:3000` in Chrome or Firefox and sign in.
+Open the link in Chrome or Firefox. It works once, for one hour.
 
 - **First time?** Follow the [install guide](docs/ops/install.md) step by step.
-- **Sharing with a team?** [Serve it over HTTPS with Tailscale](docs/ops/install.md#5-share-it-with-your-team-over-https-tailscale), without exposing it to the internet.
+- **Sharing with a team?** [Add Google sign-in](docs/ops/install.md#google-sign-in-optional) and [serve it over HTTPS with Tailscale](docs/ops/install.md#4-share-it-with-your-team-over-https-tailscale), without exposing it to the internet.
 - **Coming from Notion?** Open **Templates → Import from Notion**, and your own AI app copies a page over with its text, databases and views. Admins can also [import a database from the command line](docs/ops/import.md).
 
 ## Connect Claude
@@ -143,7 +143,7 @@ More in the [architecture reference](docs/ARCHITECTURE.md) and [decision records
 
 | Guide | What it covers |
 |---|---|
-| [Install](docs/ops/install.md) | Google sign-in, first run, sharing with your team, troubleshooting |
+| [Install](docs/ops/install.md) | First run, passkeys, Google sign-in, sharing with your team, troubleshooting |
 | [Changelog](CHANGELOG.md) | What changed in each release |
 | [Runbook](docs/ops/runbook.md) | Backups, migrations, image digests, health checks |
 | [Google OAuth](docs/ops/google-oauth.md) | OAuth client setup in detail |

@@ -56,7 +56,7 @@ export function createFakeAuth(): FakeAuth {
         seq += 1;
         const sessionId = `fake-session-${seq}`;
         validSessions.add(sessionId);
-        return { index, user, sessionId };
+        return { index, user, sessionId, signedInAt: new Date() };
       });
       devices.set(cookie, next);
     },
@@ -98,6 +98,7 @@ export function createFakeAuth(): FakeAuth {
         user: account.user,
         sessionId: account.sessionId,
         accountIndex: account.index,
+        signedInAt: account.signedInAt,
       };
     },
 
@@ -123,6 +124,54 @@ export function createFakeAuth(): FakeAuth {
     },
 
     async googleSignIn(): Promise<{ url: string; setCookie: Headers }> {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async headersForSession(headers: Headers): Promise<Headers> {
+      return headers;
+    },
+
+    async signUpEmail() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async signInEmail() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async verifyTwoFactorLogin() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async changePassword() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async listUserSessions() {
+      return [];
+    },
+
+    async revokeUserSession() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async enableTwoFactor() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async verifyTwoFactorSetup() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async disableTwoFactor() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async generateBackupCodes() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async finishPasswordSetup() {
       throw new AppError("NOT_FOUND");
     },
 

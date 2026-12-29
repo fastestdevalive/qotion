@@ -181,6 +181,7 @@ const NO_DOCUMENTED_ERROR_BY_DESIGN = new Set([
   "get /api/v1/me/prefs",
   "get /api/v1/me/mcp-grants",
   "get /api/v1/me/invitations",
+  "get /api/v1/me/passkeys",
 ]);
 
 /** The app's OpenAPI view without the operations above, in the shape `expectRoutesDocumented` reads. */

@@ -46,7 +46,7 @@ for (const [device, profile] of [
         page.getByRole("button", { name: "Continue with Google" }),
         page.getByLabel("Email"),
         page.getByLabel("Name"),
-        page.getByRole("button", { name: "Sign in" }),
+        page.getByRole("button", { name: "Sign in", exact: true }),
       ]) {
         expect(await height(control)).toBeGreaterThanOrEqual(48);
       }
@@ -99,7 +99,7 @@ test.describe("desktop sign-in and 404 are unchanged", () => {
 
   test("keeps the compact controls", async ({ page }) => {
     await page.goto("/sign-in");
-    expect(await height(page.getByRole("button", { name: "Sign in" }))).toBe(40);
+    expect(await height(page.getByRole("button", { name: "Sign in", exact: true }))).toBe(40);
     expect(await height(page.getByLabel("Email"))).toBe(40);
     await page.goto("/nope/x");
     expect(await height(page.getByRole("link", { name: "Go to workspace" }))).toBeLessThan(40);

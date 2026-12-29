@@ -26,7 +26,7 @@ async function newPerson(browser: Browser, tag: string, name: string): Promise<P
 async function submitSignIn(page: Page, email: string, name: string): Promise<void> {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Name").fill(name);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
 async function signInUi(p: Person): Promise<void> {

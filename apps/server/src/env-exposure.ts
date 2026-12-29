@@ -15,6 +15,13 @@ export function isLocalAppUrl(appUrl: string): boolean {
   return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
 }
 
+/** Browsers offer passkeys only on a host name, and only over https or on localhost */
+export function supportsPasskeys(appUrl: string): boolean {
+  const { protocol, hostname } = new URL(appUrl);
+  if (isIP(hostname) !== 0 || hostname.startsWith("[")) return false;
+  return protocol === "https:" || hostname.toLowerCase() === "localhost";
+}
+
 /** A single dotted-quad IPv4 inside Tailscale CGNAT 100.64.0.0/10 (100.64.0.0 - 100.127.255.255). */
 export function isTailnetIPv4(host: string): boolean {
   if (isIP(host) !== 4) return false;

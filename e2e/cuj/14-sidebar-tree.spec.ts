@@ -9,7 +9,7 @@ test.describe("CUJ-14 sidebar tree nesting", () => {
     await page.goto("/sign-in");
     await page.getByLabel("Email").fill(uniqueEmail("cuj14"));
     await page.getByLabel("Name").fill("Tree Tester");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page).toHaveURL(/\/u\/0\/w\/[^/]+$/);
 
     const teamSection = page.locator(".sb-team-section", { hasText: "General" });

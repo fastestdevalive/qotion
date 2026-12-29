@@ -3,24 +3,33 @@ import {
   GoogleCallbackQuery,
   GoogleSignInRequest,
   GoogleSignInResponse,
-  MAX_DEVICE_ACCOUNTS,
   MeResponse,
   type DeviceAccount,
 } from "@tn/core/contracts";
 import type { FastifyInstance, FastifyPluginAsync, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { AppError } from "../../errors.ts";
 import { routeSchema } from "../../http/route-doc.ts";
-import type { Auth } from "../../infra/auth/port.ts";
+import { GOOGLE_EMAIL_TAKEN, type Auth } from "../../infra/auth/port.ts";
 import { copySetCookie, landingPath, publicImage, publicUser, toRequest, toWebHeaders } from "./http-adapters.ts";
+import { emailAuthRoutes } from "./auth/routes.ts";
+import type { EmailVerificationService } from "./email-verification.ts";
+import { passkeyRoutes } from "./passkeys/routes.ts";
+import type { PasskeyService } from "./passkeys/service.ts";
 import { pinnedAccount } from "./pinned.ts";
 import { profileRoutes } from "./profile/routes.ts";
+import { securityRoutes } from "./security/routes.ts";
 import type { ProfileService } from "./service.ts";
+import { setupRoutes } from "./setup/routes.ts";
+import type { SetupService } from "./setup/service.ts";
+import { AUTH_RATE_LIMIT, assertDeviceHasRoom, deviceIsFull } from "./sign-in-guard.ts";
 
 export interface IdentityRoutesOptions {
   auth: Auth;
   profile: ProfileService;
+  passkeys: PasskeyService;
+  setup: SetupService;
+  emailVerification?: EmailVerificationService;
 }
 
 const EXAMPLE_USER_ID = "01950000-0000-7000-8000-000000000001";
@@ -29,9 +38,7 @@ const EXAMPLE_USER = { id: EXAMPLE_USER_ID, email: "ada@example.com", name: "Ada
 /** Fixed app path the callback sends the browser to on failure (the success path is `SIGN_IN_DONE_PATH`). */
 const SIGN_IN_ERROR_PATH = "/sign-in?error=google";
 const SIGN_IN_LIMIT_PATH = "/sign-in?error=account_limit";
-
-/** Same `auth` bucket as `bucketFor("/api/auth/*")`, stated per route so the limit is explicit. */
-const AUTH_RATE_LIMIT = { bucket: "auth", max: 20, windowMs: 60_000, keyBy: "ip" } as const;
+const SIGN_IN_EMAIL_TAKEN_PATH = `/sign-in?error=${GOOGLE_EMAIL_TAKEN}`;
 
 const SignOutBody = z.object({}).meta({
   id: "SignOutBody",
@@ -46,11 +53,6 @@ async function callGoogle(auth: Auth, req: FastifyRequest): Promise<Response | n
     req.log.warn({ err: error }, "google callback failed");
     return null;
   }
-}
-
-/** A device holds `MAX_DEVICE_ACCOUNTS`; one more sign-in would leave a live session no cookie points at (S2). */
-async function deviceIsFull(auth: Auth, req: FastifyRequest): Promise<boolean> {
-  return (await auth.listAccounts(toWebHeaders(req.headers))).length >= MAX_DEVICE_ACCOUNTS;
 }
 
 function listAccountsRoute(app: FastifyInstance, auth: Auth): void {
@@ -84,6 +86,8 @@ function listAccountsRoute(app: FastifyInstance, auth: Auth): void {
             email: a.user.email,
             name: a.user.name,
             image: publicImage(a.user.image),
+            ...(a.user.twoFactorEnabled !== undefined ? { twoFactorEnabled: a.user.twoFactorEnabled } : {}),
+            ...(a.user.emailVerified !== undefined ? { emailVerified: a.user.emailVerified } : {}),
           }),
         ),
       };
@@ -115,7 +119,7 @@ function startGoogleRoute(app: FastifyInstance, auth: Auth): void {
       }),
     },
     async (req, reply) => {
-      if (await deviceIsFull(auth, req)) throw new AppError("ACCOUNT_LIMIT");
+      await assertDeviceHasRoom(auth, req);
       const { url, setCookie } = await auth.googleSignIn(toWebHeaders(req.headers), req.body.next);
       copySetCookie(setCookie, reply);
       return { url };
@@ -133,8 +137,9 @@ function googleCallbackRoute(app: FastifyInstance, auth: Auth): void {
         summary: "Google sign-in callback",
         description:
           "Where Google sends the browser back. Creates the session cookie and redirects to /sign-in/done " +
-          "(new users add new=1). A device already holding 5 accounts redirects to /sign-in?error=account_limit and any other " +
-          "failure to /sign-in?error=google; no detail reaches the URL.",
+          "(new users add new=1). A device already holding 5 accounts redirects to /sign-in?error=account_limit, a verified Google " +
+          "email whose account here is not connected to Google to /sign-in?error=google_email_taken, and any other failure to " +
+          "/sign-in?error=google; no detail reaches the URL.",
         tags: ["accounts"],
         auth: "public",
         querystring: GoogleCallbackQuery,
@@ -146,8 +151,16 @@ function googleCallbackRoute(app: FastifyInstance, auth: Auth): void {
       // Before Better Auth creates anything: a full device never gets a session it cannot hold.
       if (await deviceIsFull(auth, req)) return reply.code(302).header("location", SIGN_IN_LIMIT_PATH).send();
       const res = await callGoogle(auth, req);
-      const target = res !== null && res.status >= 300 && res.status < 400 ? landingPath(res.headers.get("location")) : null;
-      if (res === null || target === null) return reply.code(302).header("location", SIGN_IN_ERROR_PATH).send();
+      const location = res !== null && res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+      if (res !== null && location !== null && location.startsWith("/sign-in?two_factor=1")) {
+        copySetCookie(res.headers, reply);
+        return reply.code(302).header("location", location).send();
+      }
+      const target = landingPath(location);
+      if (res === null || target === null) {
+        const failed = location === SIGN_IN_EMAIL_TAKEN_PATH ? SIGN_IN_EMAIL_TAKEN_PATH : SIGN_IN_ERROR_PATH;
+        return reply.code(302).header("location", failed).send();
+      }
       copySetCookie(res.headers, reply);
       return reply.code(302).header("location", target).send();
     },
@@ -215,5 +228,9 @@ export function identityRoutes(opts: IdentityRoutesOptions): FastifyPluginAsync 
     getMeRoute(app, opts.auth);
     signOutMeRoute(app, opts.auth);
     await app.register(profileRoutes({ auth: opts.auth, profile: opts.profile }));
+    await app.register(passkeyRoutes({ auth: opts.auth, passkeys: opts.passkeys }));
+    await app.register(setupRoutes({ auth: opts.auth, setup: opts.setup }));
+    await app.register(emailAuthRoutes(opts.auth, opts.emailVerification));
+    await app.register(securityRoutes(opts.auth, opts.emailVerification));
   };
 }

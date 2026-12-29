@@ -29,7 +29,7 @@ async function buildOutboxApp(appUrl = APP_URL, signedInAs: string[] = [], invit
   const push = createMemoryPush({ now: () => FIXED_NOW });
   const auth: Pick<Auth, "listAccounts"> = {
     listAccounts: async () =>
-      signedInAs.map((email, index) => ({ index, sessionId: email, user: { id: USER_A, email, name: email, image: null } })),
+      signedInAs.map((email, index) => ({ index, sessionId: email, signedInAt: FIXED_NOW, user: { id: USER_A, email, name: email, image: null } })),
   };
   const hasPendingInvite = async (email: string) => invited.includes(email);
   const app = await buildTestApp({

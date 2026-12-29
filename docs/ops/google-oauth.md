@@ -1,6 +1,6 @@
 # Google OAuth client setup
 
-Placeholders only. Never paste real client IDs or secrets into this file.
+Optional: without it, people sign in with passkeys (see [`install.md`](install.md)). Placeholders only. Never paste real client IDs or secrets into this file.
 
 ## Create the client
 

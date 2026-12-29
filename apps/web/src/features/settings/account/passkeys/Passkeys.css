@@ -1,0 +1,59 @@
+.passkeys {
+  margin-top: 32px;
+}
+
+.passkeys__error {
+  margin: 0 0 12px;
+  color: var(--red);
+  font-size: 13px;
+}
+
+.passkeys__icon {
+  display: flex;
+  flex: none;
+  color: var(--text-3);
+}
+
+.passkeys__info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.passkeys__name {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.passkeys__meta {
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.passkeys__elsewhere {
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.passkeys__dialog-error {
+  display: block;
+  margin-top: 8px;
+  color: var(--red);
+}
+
+.passkeys__edit {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+}
+
+.passkeys__edit .settings-input {
+  flex: 1;
+  min-width: 0;
+}

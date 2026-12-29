@@ -72,10 +72,10 @@ module.exports = {
     },
     {
       name: "vendor-better-auth",
-      comment: "Better Auth is contained in infra/auth (+ the schema-generation script)",
+      comment: "Better Auth and its WebAuthn library are contained in infra/auth (+ the schema-generation script)",
       severity: "error",
       from: { pathNot: "^apps/server/(src/infra/auth/|scripts/auth-schema\\.ts)" },
-      to: { path: "node_modules/(better-auth|@better-auth)/" },
+      to: { path: "node_modules/(better-auth|@better-auth|@simplewebauthn/server)/" },
     },
     {
       name: "vendor-pg-boss",

@@ -7,7 +7,7 @@ import "./ConfirmDialog.css";
 
 export interface ConfirmDialogProps {
   title: string;
-  description: string;
+  description: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   danger?: boolean;

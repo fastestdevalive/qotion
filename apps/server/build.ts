@@ -20,8 +20,11 @@ export interface BuildServerOptions {
   outdir?: string;
 }
 
-/** The importer CLI ships as a second bundle next to `server.js`. */
-const CLI_ENTRY = path.join(SERVER_DIR, "src/cli/import-notion.main.ts");
+/** The CLIs ship as their own bundles next to `server.js`. */
+const CLI_ENTRIES = [
+  { entry: path.join(SERVER_DIR, "src/cli/import-notion.main.ts"), outfile: "import-notion.js" },
+  { entry: path.join(SERVER_DIR, "src/cli/setup-link.ts"), outfile: "setup-link.js" },
+];
 
 /** Returns all `@tn/server` runtime dependencies except workspace `@tn/*` packages (which are inlined). */
 export function externalDeps(packageJsonPath = path.join(SERVER_DIR, "package.json")): string[] {
@@ -52,7 +55,7 @@ export function scanDist(outdir: string): void {
   }
 }
 
-/** Bundles `apps/server` (server and import CLI) for production, copies migrations, and scans every output file. */
+/** Bundles `apps/server` (server and CLIs) for production, copies migrations, and scans every output file. */
 export async function buildServer(opts: BuildServerOptions = {}): Promise<void> {
   const entryPoint = opts.entryPoint ?? path.join(SERVER_DIR, "src/main.ts");
   const outdir = opts.outdir ?? path.join(SERVER_DIR, "dist");
@@ -61,7 +64,7 @@ export async function buildServer(opts: BuildServerOptions = {}): Promise<void> 
   // A caller-supplied entry (the marker-scan test) builds that entry alone.
   const entries = [
     { entry: entryPoint, outfile: "server.js" },
-    ...(opts.entryPoint === undefined ? [{ entry: CLI_ENTRY, outfile: "import-notion.js" }] : []),
+    ...(opts.entryPoint === undefined ? CLI_ENTRIES : []),
   ];
   for (const { entry, outfile } of entries) {
     await esbuild.build({

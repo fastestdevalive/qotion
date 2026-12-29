@@ -2,7 +2,7 @@
 import { type DeviceAccount, UserId } from "@tn/core/contracts";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupDom } from "../../../test/dom.ts";
 import { accountStore } from "../../account/index.ts";
 import { toastStore } from "../../../common/ui/index.ts";
@@ -18,6 +18,9 @@ const ADA: DeviceAccount = {
   image: null,
 };
 
+beforeEach(() => {
+  vi.spyOn(accountStore.actions, "loadMeta").mockResolvedValue(undefined);
+});
 
 afterEach(() => {
   vi.restoreAllMocks();

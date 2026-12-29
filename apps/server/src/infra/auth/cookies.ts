@@ -26,6 +26,17 @@ export function sessionCookieName(isProduction: boolean): string {
   return `${cookieConfig(isProduction).cookiePrefix}.session_token`;
 }
 
+/** Short name of the passkey challenge cookie; it gets the same prefix as the session cookie */
+export const PASSKEY_CHALLENGE_COOKIE = "passkey_challenge";
+
+/** Leaves out the "active" session cookie, or Better Auth would act for whichever account signed in last */
+export function passkeyCookieHeader(cookieHeader: string | null, isProduction: boolean): string {
+  const challenge = `${cookieConfig(isProduction).cookiePrefix}.${PASSKEY_CHALLENGE_COOKIE}=`;
+  const own = (cookieHeader ?? "").split(";").map((part) => part.trim()).filter((part) => part.startsWith(challenge));
+  const devices = deviceCookieHeader(cookieHeader, sessionCookieName(isProduction));
+  return [...own, devices].filter((part) => part !== "").join("; ");
+}
+
 /** A Set-Cookie value that expires `name` (same attributes as the one that set it). */
 export function expiredCookie(name: string, isProduction: boolean): string {
   return `${name}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax${isProduction ? "; Secure" : ""}`;

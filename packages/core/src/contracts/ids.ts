@@ -58,3 +58,6 @@ export type NotificationId = z.infer<typeof NotificationId>;
 
 export const PushSubscriptionId = Uuid.brand<"PushSubscriptionId">().meta({ id: "PushSubscriptionId" });
 export type PushSubscriptionId = z.infer<typeof PushSubscriptionId>;
+
+export const PasskeyId = Uuid.brand<"PasskeyId">().meta({ id: "PasskeyId" });
+export type PasskeyId = z.infer<typeof PasskeyId>;

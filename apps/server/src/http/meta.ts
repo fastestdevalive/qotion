@@ -9,6 +9,11 @@ export interface MetaOptions {
     google: boolean;
     testAuth: boolean;
     mcp?: boolean;
+    passkey?: boolean;
+    emailPassword?: boolean;
+    twoFactor?: boolean;
+    allowSignup?: boolean;
+    emailVerification?: boolean;
   };
 }
 
@@ -47,6 +52,11 @@ export const metaPlugin: FastifyPluginAsync<MetaOptions> = async (app, opts) => 
         google: opts.capabilities.google,
         testAuth: opts.capabilities.testAuth,
         ...(opts.capabilities.mcp !== undefined ? { mcp: opts.capabilities.mcp } : {}),
+        ...(opts.capabilities.passkey !== undefined ? { passkey: opts.capabilities.passkey } : {}),
+        ...(opts.capabilities.emailPassword !== undefined ? { emailPassword: opts.capabilities.emailPassword } : {}),
+        ...(opts.capabilities.twoFactor !== undefined ? { twoFactor: opts.capabilities.twoFactor } : {}),
+        ...(opts.capabilities.allowSignup !== undefined ? { allowSignup: opts.capabilities.allowSignup } : {}),
+        ...(opts.capabilities.emailVerification !== undefined ? { emailVerification: opts.capabilities.emailVerification } : {}),
       },
     }),
   );

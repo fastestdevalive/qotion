@@ -15,7 +15,7 @@ for (const scheme of ["light", "dark"] as const) {
       await page.goto("/sign-in");
       await expect(page.getByRole("heading", { name: "Sign in to your workspace" })).toBeVisible();
       await expect(page.getByText("Qotion", { exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath(`sign-in-${scheme}-${width}.png`) });
     }
@@ -26,7 +26,7 @@ test("invalid input shows inline errors, then test sign-in works", async ({ page
   await page.goto("/sign-in");
   const email = page.getByLabel("Email");
   const name = page.getByLabel("Name");
-  const submit = page.getByRole("button", { name: "Sign in" });
+  const submit = page.getByRole("button", { name: "Sign in", exact: true });
 
   await email.fill("not-an-email");
   await submit.click();
