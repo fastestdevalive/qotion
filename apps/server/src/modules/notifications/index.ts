@@ -16,7 +16,7 @@ export {
   type FanoutDeps,
 } from "./fanout/public.ts";
 export { registerDeliveryJobs, type DeliveryDeps } from "./delivery/public.ts";
-export { purgeWorkspaceNotifications } from "./purge.ts";
+export { purgeUserNotifications, purgeWorkspaceNotifications } from "./purge.ts";
 export { deleteTeamNotices } from "./inbox/team-cleanup.ts";
 export {
   createPushSubscriptionsService,

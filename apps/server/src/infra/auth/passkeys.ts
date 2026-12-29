@@ -4,6 +4,8 @@ import { betterAuth, type BetterAuthOptions, type BetterAuthPlugin } from "bette
 import { APIError, isAPIError } from "better-auth/api";
 import { multiSession } from "better-auth/plugins";
 import type { Db } from "../../db/client.ts";
+import { eq } from "drizzle-orm";
+import * as identityTables from "../../modules/identity/tables.ts";
 import { AppError } from "../../errors.ts";
 import { PASSKEY_CHALLENGE_COOKIE, passkeyCookieHeader } from "./cookies.ts";
 import { createPasskeyConfirm } from "./passkey-confirm.ts";
@@ -93,7 +95,7 @@ export function createPasskeys(deps: PasskeyDeps): AuthPasskeys {
       const { setCookie, user, created } = await orm.transaction(async (tx) => {
         const owner = await claim({ orm: tx });
         const config = deps.baseConfig(tx);
-        const user = "id" in owner ? owner : await createFirstUser(config, owner);
+        const user = "id" in owner ? owner : await createFirstUser(config, tx, owner);
         const auth = passkeyAuth(deps, config, { registration: forSetup(linkId, user) });
         const body = { response, createSession: true };
         const res = await auth.api.verifyPasskeyRegistration({ headers: ceremonyHeaders(headers), body, returnHeaders: true }).catch(rejectPasskey);
@@ -155,9 +157,11 @@ function registrationOptions({ userId, email, name, purpose }: Registration) {
 }
 
 /** Skips SIGNUP_MODE on purpose: only someone who can read the server's log or run its CLI has the link */
-async function createFirstUser(config: BetterAuthOptions, account: SetupAccount): Promise<AuthUser> {
+async function createFirstUser(config: BetterAuthOptions, orm: Db["orm"], account: SetupAccount): Promise<AuthUser> {
   const { internalAdapter } = await betterAuth({ ...config, databaseHooks: {} }).$context;
-  return toAuthUser(await internalAdapter.createUser({ ...account, emailVerified: false }, { method: "passkey" }));
+  const created = await internalAdapter.createUser({ ...account, emailVerified: false }, { method: "passkey" });
+  await orm.update(identityTables.user).set({ role: "admin" }).where(eq(identityTables.user.id, created.id));
+  return toAuthUser({ ...created, role: "admin" });
 }
 
 /** Only for a refused passkey; what broke on our side stays a server error */

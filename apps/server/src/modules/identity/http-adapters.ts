@@ -50,6 +50,7 @@ export function publicUser(user: AuthUser): {
   email: string;
   name: string;
   image: string | null;
+  role?: "admin" | "user";
   twoFactorEnabled?: boolean;
   emailVerified?: boolean;
 } {
@@ -58,6 +59,7 @@ export function publicUser(user: AuthUser): {
     email: user.email,
     name: user.name,
     image: publicImage(user.image),
+    ...(user.role !== undefined ? { role: user.role } : {}),
     ...(user.twoFactorEnabled !== undefined ? { twoFactorEnabled: user.twoFactorEnabled } : {}),
     ...(user.emailVerified !== undefined ? { emailVerified: user.emailVerified } : {}),
   };

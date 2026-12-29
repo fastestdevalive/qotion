@@ -1,4 +1,4 @@
-import { UserId } from "@tn/core/contracts";
+import { UserId, type UserRole } from "@tn/core/contracts";
 import { AppError } from "../../errors.ts";
 import { expiredCookie } from "./cookies.ts";
 import type { AuthUser, DeviceAccount, ResolvedSession } from "./port.ts";
@@ -8,7 +8,7 @@ export interface SessionBackend {
   listDeviceSessions(headers: Headers): Promise<
     {
       session: { id: string; createdAt: Date | string };
-      user: { id: string; email: string; name: string; image?: string | null; twoFactorEnabled?: boolean | null; emailVerified?: boolean | null };
+      user: { id: string; email: string; name: string; image?: string | null; role?: string | null; twoFactorEnabled?: boolean | null; emailVerified?: boolean | null; banned?: boolean | null; banExpires?: Date | string | null };
     }[]
   >;
   findSession(sessionId: string): Promise<{ token: string; expiresAt: Date } | null>;
@@ -28,11 +28,22 @@ export interface SessionApiOptions {
   sessionCookieName: string;
 }
 
+export function normalizeRole(raw: string | null | undefined): UserRole {
+  return raw === "admin" ? "admin" : "user";
+}
+
+export function isUserBanned(u: { banned?: boolean | null; banExpires?: Date | string | null }): boolean {
+  if (u.banned !== true) return false;
+  if (u.banExpires === null || u.banExpires === undefined) return true;
+  return new Date(u.banExpires).getTime() > Date.now();
+}
+
 export function toAuthUser(u: {
   id: string;
   email: string;
   name: string;
   image?: string | null;
+  role?: string | null;
   twoFactorEnabled?: boolean | null;
   emailVerified?: boolean | null;
 }): AuthUser {
@@ -41,6 +52,7 @@ export function toAuthUser(u: {
     email: u.email,
     name: u.name,
     image: u.image ?? null,
+    ...(u.role !== undefined && u.role !== null ? { role: normalizeRole(u.role) } : {}),
     ...(u.twoFactorEnabled === true || u.twoFactorEnabled === false ? { twoFactorEnabled: u.twoFactorEnabled } : {}),
     ...(u.emailVerified === true || u.emailVerified === false ? { emailVerified: u.emailVerified } : {}),
   };
@@ -58,6 +70,7 @@ type DeviceRow = Awaited<ReturnType<SessionBackend["listDeviceSessions"]>>[numbe
 /** Device accounts in stable order: oldest session first, ties broken by session id. */
 function orderDeviceAccounts(rows: DeviceRow[]): DeviceAccount[] {
   const sorted = rows
+    .filter((r) => !isUserBanned(r.user))
     .map((r) => ({ at: new Date(r.session.createdAt), id: r.session.id, user: r.user }))
     .sort((a, b) => a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return sorted.map((r, index) => ({ index, user: toAuthUser(r.user), sessionId: r.id, signedInAt: r.at }));

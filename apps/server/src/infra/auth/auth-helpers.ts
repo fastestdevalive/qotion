@@ -1,6 +1,7 @@
 import { UserId } from "@tn/core/contracts";
 import { AppError } from "../../errors.ts";
 import type { AuthUser } from "./port.ts";
+import { normalizeRole } from "./session.ts";
 
 export interface BaHandler {
   handler(request: Request): Promise<Response>;
@@ -36,9 +37,10 @@ export function parseAuthUserFromJson(raw: unknown): AuthUser {
     throw new AppError("INTERNAL", "Incomplete auth user payload");
   }
   const image = typeof raw.image === "string" ? raw.image : null;
+  const role = normalizeRole(extractString(raw, "role"));
   const twoFactorEnabled = raw.twoFactorEnabled === true;
   const emailVerified = raw.emailVerified === true;
-  return { id: UserId.parse(id), email, name, image, twoFactorEnabled, emailVerified };
+  return { id: UserId.parse(id), email, name, image, role, twoFactorEnabled, emailVerified };
 }
 
 function mapStatusToAppError(status: number, code: string | undefined, message: string): AppError {

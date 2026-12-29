@@ -4,14 +4,16 @@ import { mcp } from "@better-auth/mcp";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { betterAuth, type BetterAuthPlugin } from "better-auth";
-import { jwt, multiSession, twoFactor } from "better-auth/plugins";
+import { admin, jwt, multiSession, twoFactor } from "better-auth/plugins";
 import { MAX_DEVICE_ACCOUNTS, UserId } from "@tn/core/contracts";
 import type { Db } from "../../db/client.ts";
 import * as identityTables from "../../modules/identity/tables.ts";
 import type { SignupMode } from "../../env.ts";
 import { isLocalAppUrl, supportsPasskeys } from "../../env-exposure.ts";
+import { createAdminUserOps, extractUserIdFromSignup } from "./auth-admin.ts";
 import { createEmailAuthOps } from "./auth-email.ts";
-import { headersForSessionToken, stripCookie, type BaCallContext } from "./auth-helpers.ts";
+import { callBa, headersForSessionToken, stripCookie, type BaCallContext } from "./auth-helpers.ts";
+import { makeRegistrationOps, resolveEffectiveSignupMode } from "./auth-registration.ts";
 import { createUserSessionOps } from "./auth-sessions.ts";
 import { finishPasswordSetupFlow } from "./auth-setup-password.ts";
 import { createTwoFactorOps } from "./auth-two-factor.ts";
@@ -43,6 +45,7 @@ interface HookState {
   userCreated: ((u: AuthUser) => Promise<void>)[];
   sessionRevoked: ((e: { userId: UserId; sessionId: string }) => Promise<void>)[];
   suppressSessionRevoked: AsyncLocalStorage<boolean>;
+  adminBypass: AsyncLocalStorage<boolean>;
 }
 
 /** Better Auth database hooks: the sign-up guard and the two event fan-outs. */
@@ -51,10 +54,12 @@ function buildHooks(opts: CreateAuthOptions, state: HookState) {
     user: {
       create: {
         before: async (user: { email: string; emailVerified?: boolean | null }, ctx?: { path?: string } | null) => {
-          const allowed = await signupDecision(opts.signupMode, user.email, {
+          if (state.adminBypass.getStore() === true) return;
+          const mode = await resolveEffectiveSignupMode(opts.db, opts.signupMode);
+          const allowed = await signupDecision(mode, user.email, {
             verified: user.emailVerified === true,
             gate: state.gate,
-            allowUnverified: opts.signupMode.kind === "open" && ctx?.path === "/sign-up/email",
+            allowUnverified: mode.kind === "open" && ctx?.path === "/sign-up/email",
           });
           if (!allowed) throw new APIError("FORBIDDEN", { code: "SIGNUP_CLOSED", message: "Sign-up is closed" });
         },
@@ -133,6 +138,7 @@ function makeOAuthBetterAuth(opts: CreateAuthOptions, state: HookState, resolveC
     plugins: [
       twoFactor({ issuer: "Qotion", allowPasswordless: true }),
       multiSession({ maximumSessions: MAX_DEVICE_ACCOUNTS }),
+      admin({ defaultRole: "user", adminRoles: ["admin"] }),
       jwt(),
       mcpAsPlugin(buildMcpPlugin(opts.appUrl, resolveClaim)),
       ...(opts.extraPlugins ?? []),
@@ -146,6 +152,7 @@ function makePlainBetterAuth(opts: CreateAuthOptions, state: HookState) {
     plugins: [
       twoFactor({ issuer: "Qotion", allowPasswordless: true }),
       multiSession({ maximumSessions: MAX_DEVICE_ACCOUNTS }),
+      admin({ defaultRole: "user", adminRoles: ["admin"] }),
       ...(opts.extraPlugins ?? []),
     ],
   });
@@ -268,7 +275,7 @@ function initBaInstance(opts: CreateAuthOptions, state: HookState) {
 }
 
 export function createAuth(opts: CreateAuthOptions): Auth {
-  const state: HookState = { gate: null, userCreated: [], sessionRevoked: [], suppressSessionRevoked: new AsyncLocalStorage() };
+  const state: HookState = { gate: null, userCreated: [], sessionRevoked: [], suppressSessionRevoked: new AsyncLocalStorage(), adminBypass: new AsyncLocalStorage() };
   const prefixes = extraPrefixes(opts);
   const { ba, oauthOps, oauthEnabled } = initBaInstance(opts, state);
   const cookieName = sessionCookieName(opts.isProduction);
@@ -290,6 +297,11 @@ export function createAuth(opts: CreateAuthOptions): Auth {
     ...emailOps,
     ...createUserSessionOps(opts.db, onRevoked),
     ...createTwoFactorOps(callCtx, { cookieName, isProduction: opts.isProduction, runWithSessionRotation: (fn) => state.suppressSessionRevoked.run(true, fn) }),
+    ...makeRegistrationOps(opts.db, opts.signupMode.kind === "open"),
+    ...createAdminUserOps({
+      db: opts.db, runAsAdmin: (fn) => state.adminBypass.run(true, fn), onSessionRevoked: onRevoked,
+      signUpWithPassword: async (body) => extractUserIdFromSignup((await callBa(callCtx, { method: "POST", path: "/api/auth/sign-up/email", headers: new Headers({ origin: new URL(opts.appUrl).origin }), body })).json),
+    }),
     finishPasswordSetup: (headers, input) => finishPasswordSetupFlow(
       { db: opts.db, baseConfig: (orm) => makeBaseAuthConfig(opts, state, orm), onUserCreated: onCreated, signInEmail: (h, b) => emailOps.signInEmail(h, b), onSessionsRevoked: async (userId, ids) => { for (const sessionId of ids) await onRevoked({ userId, sessionId }); } },
       headers,

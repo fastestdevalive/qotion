@@ -55,6 +55,7 @@ export const ErrorCode = z
     "PASSKEY_CONFIRM_REQUIRED",
     "SIGN_IN_AGAIN",
     "LAST_SIGN_IN_METHOD",
+    "LAST_ADMIN",
   ])
   .meta({ id: "ErrorCode", description: "Error codes the server emits (readers must tolerate others)" });
 export type KnownErrorCode = z.infer<typeof ErrorCode>;
@@ -114,6 +115,7 @@ export const ERROR_STATUS: Readonly<
   PASSKEY_CONFIRM_REQUIRED: 403,
   SIGN_IN_AGAIN: 403,
   LAST_SIGN_IN_METHOD: 409,
+  LAST_ADMIN: 409,
 };
 
 export const ApiError = z

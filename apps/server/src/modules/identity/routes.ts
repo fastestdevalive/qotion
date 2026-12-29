@@ -5,6 +5,7 @@ import {
   GoogleSignInResponse,
   MeResponse,
   type DeviceAccount,
+  type UserId,
 } from "@tn/core/contracts";
 import type { FastifyInstance, FastifyPluginAsync, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
@@ -12,6 +13,7 @@ import { z } from "zod";
 import { routeSchema } from "../../http/route-doc.ts";
 import { GOOGLE_EMAIL_TAKEN, type Auth } from "../../infra/auth/port.ts";
 import { copySetCookie, landingPath, publicImage, publicUser, toRequest, toWebHeaders } from "./http-adapters.ts";
+import { adminUsersRoutes } from "./admin/routes.ts";
 import { emailAuthRoutes } from "./auth/routes.ts";
 import type { EmailVerificationService } from "./email-verification.ts";
 import { passkeyRoutes } from "./passkeys/routes.ts";
@@ -30,6 +32,8 @@ export interface IdentityRoutesOptions {
   passkeys: PasskeyService;
   setup: SetupService;
   emailVerification?: EmailVerificationService;
+  beforeDeleteUser?: (userId: UserId) => Promise<void>;
+  onUserBanned?: (userId: UserId) => Promise<void>;
 }
 
 const EXAMPLE_USER_ID = "01950000-0000-7000-8000-000000000001";
@@ -86,6 +90,7 @@ function listAccountsRoute(app: FastifyInstance, auth: Auth): void {
             email: a.user.email,
             name: a.user.name,
             image: publicImage(a.user.image),
+            ...(a.user.role !== undefined ? { role: a.user.role } : {}),
             ...(a.user.twoFactorEnabled !== undefined ? { twoFactorEnabled: a.user.twoFactorEnabled } : {}),
             ...(a.user.emailVerified !== undefined ? { emailVerified: a.user.emailVerified } : {}),
           }),
@@ -232,5 +237,10 @@ export function identityRoutes(opts: IdentityRoutesOptions): FastifyPluginAsync 
     await app.register(setupRoutes({ auth: opts.auth, setup: opts.setup }));
     await app.register(emailAuthRoutes(opts.auth, opts.emailVerification));
     await app.register(securityRoutes(opts.auth, opts.emailVerification));
+    await app.register(adminUsersRoutes({
+      auth: opts.auth,
+      ...(opts.beforeDeleteUser ? { beforeDeleteUser: opts.beforeDeleteUser } : {}),
+      ...(opts.onUserBanned ? { onUserBanned: opts.onUserBanned } : {}),
+    }));
   };
 }

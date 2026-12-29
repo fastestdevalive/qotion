@@ -90,6 +90,25 @@ function remoteStores({ app, env, db, write, access }: McpComposeInput, now: () 
   return { store: stores.image.store, file: stores.file.store };
 }
 
+function makeMcpAuthPort(
+  deps: { auth: Auth; oauth: NonNullable<Auth["oauth"]>; apiTokenAuth: ReturnType<typeof createApiTokenAuth>; grantAuth: ReturnType<typeof createGrantAuth>; db: Db },
+): McpAuthPort {
+  const { auth, oauth, apiTokenAuth, grantAuth, db } = deps;
+  return {
+    verifyAccessToken: async (token) => {
+      const claims = await oauth.verifyAccessToken(token);
+      return claims === null || (await auth.isUserBanned(claims.userId)) ? null : claims;
+    },
+    verifyApiToken: async (token) => {
+      const verified = await apiTokenAuth.verify(token);
+      return verified === null || (await auth.isUserBanned(verified.userId)) ? null : verified;
+    },
+    grantedWorkspaces: grantAuth.grantedWorkspaces,
+    memberSince: grantAuth.memberSince,
+    locate: (id) => locate(db.orm, id),
+  };
+}
+
 /**
  * OAuth + MCP composition: grants, API tokens, the member directory, page activity, the OAuth routes and `/mcp`.
  * Returns the registrar `app.ts` awaits after the security and ctx hooks (routes declared earlier would skip them).
@@ -101,7 +120,6 @@ export function composeMcp(input: McpComposeInput): () => Promise<void> {
   const users = (ids: Parameters<typeof getUsersByIds>[1]) => getUsersByIds(db, ids);
   const apiTokenAuth = createApiTokenAuth({ db, write, now, newId, workspaces: access });
   const registerActivity = activityRegistrar(input, apiTokenAuth);
-  // No OAuth (plain http beyond loopback, or a test fake) serves no MCP surface.
   if (oauth === undefined) return registerActivity;
   const grants = createGrantService({ db, oauth, access, now, newId });
   const grantAuth = createGrantAuth({ db, oauth, now });
@@ -110,14 +128,7 @@ export function composeMcp(input: McpComposeInput): () => Promise<void> {
   oauth.setConsentResolver(grantAuth.activeConsentId);
   workspaceHooks.onAccessChanged(({ userId, workspaceId }) => grantAuth.onAccessChanged(userId, workspaceId));
   workspaceHooks.onAccessChanged((event) => apiTokenAuth.onAccessChanged(event));
-
-  const port: McpAuthPort = {
-    verifyAccessToken: oauth.verifyAccessToken,
-    verifyApiToken: apiTokenAuth.verify,
-    grantedWorkspaces: grantAuth.grantedWorkspaces,
-    memberSince: grantAuth.memberSince,
-    locate: (id) => locate(db.orm, id),
-  };
+  const port = makeMcpAuthPort({ auth, oauth, apiTokenAuth, grantAuth, db });
   const { pages, search, collections, properties, rows, views, docWriter, pageMarkdown } = content.services;
   const remote = remoteStores(input, now);
   const services = createMcpServices({

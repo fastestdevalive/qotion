@@ -21,10 +21,12 @@ import { inlineScriptHashes, securityPlugin, type SecurityOptions } from "./http
 import { readIndexHtml, webPlugin, type WebOptions } from "./http/web.ts";
 import { newId, systemClock } from "./ids.ts";
 import { createEmailVerificationService, createPasskeyService, createProfileService, createSetupService, getUsersByIds, identityRoutes } from "./modules/identity/index.ts";
+import { createBlobStore } from "./infra/blob/index.ts";
+import { prepareUserDeletion } from "./http/user-delete-cleanup.ts";
 import {
   createInvitationInbox, createInvitationService, createManageService, createPrefsService, createSendInviteEmailHandler,
   hasPendingInviteForEmail, invitationsPlugin, manageWorkspacesPlugin, prefsRoutes, renderInviteEmail,
-  workspacesRoutes, type WorkspaceAccess, type WorkspaceHooks,
+  revokeUserMcpCredentials, workspacesRoutes, type WorkspaceAccess, type WorkspaceHooks,
 } from "./modules/workspaces/index.ts";
 import { loadFixtureExport } from "./modules/importer/index.ts";
 
@@ -139,6 +141,19 @@ async function isReady(db: Db): Promise<boolean> {
   return migrationsCurrent(db.pool);
 }
 
+function buildIdentityOpts(env: Env, db: Db, ports: Ports) {
+  const blob = createBlobStore(env);
+  return {
+    auth: ports.auth,
+    profile: createProfileService({ db }),
+    passkeys: createPasskeyService({ db, auth: ports.auth }),
+    setup: createSetupService({ db, auth: ports.auth, now: systemClock.now }),
+    emailVerification: createEmailVerificationService({ db, mailer: env.mailer.kind === "none" ? null : ports.mailer, appUrl: env.appUrl, newId, now: systemClock.now }),
+    beforeDeleteUser: (userId: Parameters<typeof prepareUserDeletion>[2]) => prepareUserDeletion(db, blob, userId),
+    onUserBanned: (userId: Parameters<typeof revokeUserMcpCredentials>[1]) => revokeUserMcpCredentials({ orm: db.orm }, userId),
+  };
+}
+
 async function registerHttp(
   app: FastifyInstance,
   deps: AppDeps,
@@ -164,17 +179,8 @@ async function registerHttp(
   await app.register(securityPlugin, securityOptions(env, deps.web));
   await app.register(ctxPlugin, { auth: ports.auth, newId, clock: systemClock });
   await app.register(healthPlugin, { ready: () => isReady(db) });
-  await app.register(metaPlugin, { version: env.version, capabilities: ports.auth.capabilities });
-  const passkeys = createPasskeyService({ db, auth: ports.auth });
-  const setup = createSetupService({ db, auth: ports.auth, now: systemClock.now });
-  const emailVerification = createEmailVerificationService({
-    db,
-    mailer: env.mailer.kind === "none" ? null : ports.mailer,
-    appUrl: env.appUrl,
-    newId,
-    now: systemClock.now,
-  });
-  await app.register(identityRoutes({ auth: ports.auth, profile: createProfileService({ db }), passkeys, setup, emailVerification }));
+  await app.register(metaPlugin, { version: env.version, capabilities: ports.auth.capabilities, getAllowSignup: () => ports.auth.getAllowPublicSignup() });
+  await app.register(identityRoutes(buildIdentityOpts(env, db, ports)));
   await app.register(workspacesRoutes({ service, access }));
   await app.register(prefsRoutes, { service: prefs });
   await members.register();

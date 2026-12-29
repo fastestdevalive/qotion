@@ -43,6 +43,13 @@
       "when": 1798576885180,
       "tag": "0005_two_factor",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798579038489,
+      "tag": "0006_admin_users",
+      "breakpoints": true
     }
   ]
 }

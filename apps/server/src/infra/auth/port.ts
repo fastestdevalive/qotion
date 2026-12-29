@@ -6,6 +6,7 @@ import type {
   PasskeyRequestOptions,
   SetupAccount,
   UserId,
+  UserRole,
 } from "@tn/core/contracts";
 import type { Db } from "../../db/client.ts";
 
@@ -15,9 +16,23 @@ export type AuthUser = {
   email: string;
   name: string;
   image: string | null;
+  role?: UserRole;
   twoFactorEnabled?: boolean;
   emailVerified?: boolean;
 };
+
+export interface AdminUserRecord {
+  id: UserId;
+  name: string;
+  email: string;
+  image: string | null;
+  role: UserRole;
+  twoFactorEnabled: boolean;
+  banned: boolean;
+  banReason: string | null;
+  banExpires: string | null;
+  createdAt: string;
+}
 
 export interface UserSessionInfo {
   id: string;
@@ -139,6 +154,16 @@ export interface Auth {
   disableTwoFactor(headers: Headers, password?: string): Promise<{ setCookie: Headers }>;
   generateBackupCodes(headers: Headers, password?: string): Promise<{ backupCodes: string[] }>;
   finishPasswordSetup(headers: Headers, input: FinishPasswordSetup): Promise<{ twoFactorRequired: boolean; setCookie: Headers }>;
+  adminListUsers(): Promise<AdminUserRecord[]>;
+  adminCreateUser(body: { name: string; email: string; password: string; role: UserRole }): Promise<AdminUserRecord>;
+  adminSetRole(userId: UserId, role: UserRole): Promise<AdminUserRecord>;
+  adminBanUser(userId: UserId, reason?: string): Promise<AdminUserRecord>;
+  adminUnbanUser(userId: UserId): Promise<AdminUserRecord>;
+  adminRevokeUserSessions(userId: UserId): Promise<void>;
+  adminDeleteUser(userId: UserId): Promise<void>;
+  isUserBanned(userId: UserId): Promise<boolean>;
+  getAllowPublicSignup(): Promise<boolean>;
+  setAllowPublicSignup(allow: boolean, updatedBy: UserId): Promise<{ allowPublicSignup: boolean }>;
   onUserCreated(fn: (user: AuthUser) => Promise<void>): void;
   onSessionRevoked(fn: (e: { userId: UserId; sessionId: string }) => Promise<void>): void;
   /** Invite-only: a missing gate or a throw denies. */

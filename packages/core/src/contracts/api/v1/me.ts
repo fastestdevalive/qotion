@@ -11,6 +11,7 @@ export const MeResponse = z
       image: HttpsUrl.nullable(),
       twoFactorEnabled: z.boolean().optional(),
       emailVerified: z.boolean().optional(),
+      role: z.enum(["admin", "user"]).optional(),
     }),
     accountIndex: z.number().int().min(0).max(4),
   })

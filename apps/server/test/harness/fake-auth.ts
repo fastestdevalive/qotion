@@ -175,6 +175,46 @@ export function createFakeAuth(): FakeAuth {
       throw new AppError("NOT_FOUND");
     },
 
+    async adminListUsers() {
+      return [];
+    },
+
+    async adminCreateUser() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async adminSetRole() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async adminBanUser() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async adminUnbanUser() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async adminRevokeUserSessions() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async adminDeleteUser() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async isUserBanned() {
+      return false;
+    },
+
+    async getAllowPublicSignup() {
+      return false;
+    },
+
+    async setAllowPublicSignup(allow: boolean) {
+      return { allowPublicSignup: allow };
+    },
+
     onUserCreated(fn: (user: AuthUser) => Promise<void>): void {
       userCreatedListeners.push(fn);
     },

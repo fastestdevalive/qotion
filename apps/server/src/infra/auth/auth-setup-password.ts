@@ -68,8 +68,9 @@ export async function finishPasswordSetupFlow(
     } else {
       const user = await baCtx.internalAdapter.createUser({ name: owner.name, email: targetEmail, emailVerified: false }, { method: "email" });
       if (!user) throw new AppError("INTERNAL", "Could not create user");
+      await tx.update(identityTables.user).set({ role: "admin" }).where(eq(identityTables.user.id, user.id));
       await upsertCredentialAccount(tx, { userId: user.id, passwordHash, accountId });
-      createdUser = toAuthUser(user);
+      createdUser = toAuthUser({ ...user, role: "admin" });
     }
   });
 

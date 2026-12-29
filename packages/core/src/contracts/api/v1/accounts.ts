@@ -30,6 +30,7 @@ export const DeviceAccount = z
     image: HttpsUrl.nullable(),
     twoFactorEnabled: z.boolean().optional(),
     emailVerified: z.boolean().optional(),
+    role: z.enum(["admin", "user"]).optional(),
   })
   .meta({
     id: "DeviceAccount",

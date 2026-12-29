@@ -69,7 +69,7 @@ export {
 export { createPageMarkdown, type PageMarkdownDeps } from "./docs/export/public.ts";
 export { createEditorTracker, recentEditors, type EditorTracker } from "./docs/editors/public.ts";
 export { blocksToYDoc } from "./docs/blocks/convert.ts";
-export { purgeWorkspaceContent } from "./purge-workspace.ts";
+export { listTeamPageIds, purgeTeamContent, purgeWorkspaceContent } from "./purge-workspace.ts";
 export { createTeamDeleteHandler } from "./pages/team-delete.ts";
 export { blockExcerptKey, getBlockExcerpts, type BlockRef } from "./docs/block-excerpt.ts";
 

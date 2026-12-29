@@ -51,6 +51,7 @@ const AuthUserSummary = z.object({
   image: HttpsUrl.nullable(),
   twoFactorEnabled: z.boolean().optional(),
   emailVerified: z.boolean().optional(),
+  role: z.enum(["admin", "user"]).optional(),
 });
 
 export const AuthSignInResponse = z

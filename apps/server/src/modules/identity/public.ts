@@ -4,6 +4,7 @@ export { findUserByEmail, getUsersByIds } from "./users.ts";
 export { createPasskeyService } from "./passkeys/service.ts";
 export { firstAccountLink, requestSetupLink } from "./setup/link.ts";
 export { createSetupService } from "./setup/service.ts";
+export { assertCanDeleteAdminUser, deleteUserIdentityRows, findFallbackUserId } from "./purge-user.ts";
 export { createEmailVerificationService, type EmailVerificationService } from "./email-verification.ts";
 export { createProfileService, type ProfileService } from "./service.ts";
 export type { Auth, AuthUser } from "../../infra/auth/port.ts";
