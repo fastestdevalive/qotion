@@ -18,9 +18,9 @@ function domainOf(email: string): string | null {
 export async function signupDecision(
   mode: SignupMode,
   email: string,
-  opts: { verified: boolean; gate: SignupGateFn | null },
+  opts: { verified: boolean; gate: SignupGateFn | null; allowUnverified?: boolean },
 ): Promise<boolean> {
-  if (!opts.verified) return false;
+  if (!opts.verified && opts.allowUnverified !== true) return false;
   switch (mode.kind) {
     case "open":
       return true;

@@ -14,4 +14,4 @@ export { createBodyMentionsHandler, mentionablePlugin } from "./body-mentions/pu
 export { getMentionsForNotification, type MentionForNotification } from "./mentions/notify-query.ts";
 export { blockQuotes } from "./anchors/block-quote.ts";
 export { findQuoteAnchor } from "./anchors/find-quote.ts";
-export { purgeWorkspaceComments } from "./purge.ts";
+export { purgePagesComments, purgeWorkspaceComments } from "./purge.ts";

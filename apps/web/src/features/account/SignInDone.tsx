@@ -13,7 +13,7 @@ export function SignInDone(): ReactElement {
     const isNew = query.get("new") === "1";
 
     let cancelled = false;
-    void accountActions.finishGoogle({ next, isNew }).then((target) => {
+    void accountActions.finishSignIn({ next, isNew }).then((target) => {
       if (cancelled) return;
       if (target === null) {
         navigate("/sign-in?error=google", { replace: true });

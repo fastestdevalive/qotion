@@ -10,7 +10,7 @@ test.describe.configure({ timeout: 180_000 });
 async function submitSignIn(page: Page, email: string, name: string): Promise<void> {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Name").fill(name);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/u\/\d\/w\/[^/]+$/);
 }
 
@@ -30,7 +30,7 @@ async function addAccountUi(page: Page, email: string, name: string): Promise<st
   await expect(page).toHaveURL(/\/sign-in/);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Name").fill(name);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/u\/1\/w\//);
   await openSwitcher(page);
   await page.locator(".account-switcher__popover").getByRole("link", { name: `${name}'s workspace` }).click();

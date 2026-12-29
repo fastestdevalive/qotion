@@ -78,7 +78,7 @@ async function joinFromInviteLink(browser: Browser, link: string, email: string)
     expect(page.url()).not.toContain(token);
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Name").fill("Invitee");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
     await expect(page).toHaveURL(/\/invite$/);
     await page.getByRole("button", { name: "Join", exact: true }).click();

@@ -16,6 +16,7 @@ import { McpGate } from "./McpGate.tsx";
 import { MembersAction, MembersTab } from "./members/index.ts";
 import { NotificationsTab } from "./notifications/index.ts";
 import { TeamsAction, TeamsTab } from "./teams/index.ts";
+import { UsersTab } from "./users/UsersTab.tsx";
 import { WorkspaceTab } from "./workspace/index.ts";
 
 export type SettingsGroupId = "account" | "workspace" | "integrations";
@@ -63,6 +64,14 @@ export const settingsTabs: SettingsTab[] = [
     icon: IconBell,
     subtitle: "Choose what reaches you, and where.",
     render: () => createElement(NotificationsTab),
+  },
+  {
+    id: "users",
+    label: "Users",
+    group: "account",
+    icon: IconPeople,
+    subtitle: "Manage instance user accounts, roles, bans, and registration.",
+    render: () => createElement(UsersTab),
   },
   {
     id: "workspace",

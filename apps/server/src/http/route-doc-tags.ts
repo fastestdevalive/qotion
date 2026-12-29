@@ -3,6 +3,8 @@ export const API_TAGS: Readonly<Record<string, string>> = {
   meta: "API metadata and documentation",
   accounts: "Device accounts and sign-in",
   me: "The signed-in user",
+  security: "Password, two-factor authentication, and active sessions",
+  admin: "Instance administration: user management and registration settings",
   workspaces: "Workspaces and their teams",
   prefs: "Per-user preferences",
   ops: "Health and operations",

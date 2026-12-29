@@ -8,6 +8,8 @@ const EXPECTED_TABLES = [
   "account",
   "verification",
   "jwks",
+  "passkey",
+  "setup_link",
   "oauth_client",
   "oauth_resource",
   "oauth_client_resource",
@@ -73,7 +75,7 @@ describe("m2 schema and constraints", () => {
     await closeTestDb();
   });
 
-  it("creates all 20 expected tables including the three extra OAuth tables", async () => {
+  it("creates all 22 expected tables including the three extra OAuth tables", async () => {
     const res = await getTestDb().pool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`,
     );

@@ -3,6 +3,7 @@ import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from "fas
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildTestApp } from "../../../test/harness/app.ts";
 import { closeTestDb, getTestDb } from "../../../test/harness/db.ts";
+import { createTestPasskey } from "../../../test/harness/passkey.ts";
 import { ctxPlugin } from "../../http/ctx.ts";
 import { rateLimitPlugin } from "../../http/rate-limit.ts";
 import { securityPlugin } from "../../http/security.ts";
@@ -12,6 +13,8 @@ import type { Auth } from "../../infra/auth/port.ts";
 import { testAuthPlugin } from "../../infra/auth/test-auth-plugin.ts";
 import { createJar, type Jar } from "../../infra/auth/test-jar.ts";
 import { identityRoutes } from "./routes.ts";
+import { createPasskeyService } from "./passkeys/service.ts";
+import { createSetupService } from "./setup/service.ts";
 import { createProfileService } from "./service.ts";
 
 const APP_URL = "http://localhost:4321";
@@ -46,7 +49,7 @@ function makeApp(auth: Auth, opts: { rateLimit?: boolean } = {}): Promise<Fastif
             hmr: null,
           });
           await app.register(ctxPlugin, { auth, newId });
-          await app.register(identityRoutes({ auth, profile: createProfileService({ db }) }));
+          await app.register(identityRoutes({ auth, profile: createProfileService({ db }), passkeys: createPasskeyService({ db, auth }), setup: createSetupService({ db, auth, now: () => new Date() }) }));
         },
       },
     ],
@@ -237,6 +240,24 @@ describe("identity routes", () => {
         await limited.close();
       }
     });
+  });
+
+  const passkey = createTestPasskey({ origin: APP_URL, rpId: "localhost" });
+  it.each<[string, unknown]>([
+    ["/api/v1/accounts/passkey/options", {}],
+    ["/api/v1/accounts/passkey", { response: passkey.get("challenge") }],
+    ["/api/v1/setup/link", { token: "A".repeat(43) }],
+    ["/api/v1/setup/options", { token: "A".repeat(43) }],
+    ["/api/v1/setup", { token: "A".repeat(43), response: passkey.create("challenge") }],
+  ])("limits %s on the same auth bucket", async (url, body) => {
+    const limited = await makeApp(makeAuth(null), { rateLimit: true });
+    try {
+      for (let i = 0; i < 20; i += 1) await limited.inject(post({}, "/api/v1/accounts/google", { next: "/" }));
+      const res = await limited.inject(post({}, url, body));
+      expect([res.statusCode, errorCode(res)]).toEqual([429, "RATE_LIMITED"]);
+    } finally {
+      await limited.close();
+    }
   });
 
   describe("googleCallback", () => {

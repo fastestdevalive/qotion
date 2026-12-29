@@ -9,15 +9,15 @@ import { SignInView } from "./SignInView.tsx";
 
 setupDom();
 
-function meta(google: boolean, testAuth: boolean) {
-  return { serverVersion: "1", protocol: 1, minClientVersion: "0.0.0", capabilities: { google, testAuth } };
+function meta(google: boolean, testAuth: boolean, passkey: boolean) {
+  return { serverVersion: "1", protocol: 1, minClientVersion: "0.0.0", capabilities: { google, testAuth, passkey } };
 }
 
-function setMeta(google: boolean, testAuth: boolean): void {
+function setMeta(google: boolean, testAuth: boolean, passkey = false): void {
   vi.spyOn(accountStore.actions, "boot").mockImplementation(async () => undefined);
   vi.spyOn(accountStore, "getState").mockReturnValue({
     ...accountStore.getState(),
-    meta: meta(google, testAuth),
+    meta: meta(google, testAuth, passkey),
     status: "signed-out",
   });
 }
@@ -36,6 +36,24 @@ describe("SignInView", () => {
     expect(screen.queryByText(/password/i)).toBeNull();
   });
 
+  it("offers a passkey next to Google, and alone where Google is not set up", () => {
+    setMeta(true, false, true);
+    const { unmount } = render(<SignInView />);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Continue with Google", "Sign in with a passkey"]);
+    unmount();
+    setMeta(false, false, true);
+    render(<SignInView />);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Sign in with a passkey"]);
+    expect(screen.getByText(/setup link/)).toBeTruthy();
+  });
+
+  it("says so when the browser has no passkey support, without asking the server", async () => {
+    setMeta(false, false, true);
+    render(<SignInView />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Sign in with a passkey" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/browser can't use passkeys/);
+  });
+
   it("marks the test form dev-only when testAuth is on", () => {
     setMeta(true, true);
     render(<SignInView />);
@@ -48,6 +66,8 @@ describe("SignInView", () => {
     render(<SignInView />);
     act(() => navigate("/sign-in?error=account_limit"));
     expect(screen.getByRole("alert").textContent).toMatch(/5 accounts/);
+    act(() => navigate("/sign-in?error=google_email_taken"));
+    expect(screen.getByRole("alert").textContent).toMatch(/isn't connected to Google/);
   });
 
   it("disables the button and shows progress while redirecting", async () => {

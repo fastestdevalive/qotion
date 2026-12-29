@@ -20,11 +20,13 @@ import { rateLimitPlugin, type RateLimitPluginOptions } from "./http/rate-limit.
 import { inlineScriptHashes, securityPlugin, type SecurityOptions } from "./http/security.ts";
 import { readIndexHtml, webPlugin, type WebOptions } from "./http/web.ts";
 import { newId, systemClock } from "./ids.ts";
-import { createProfileService, getUsersByIds, identityRoutes } from "./modules/identity/index.ts";
+import { createEmailVerificationService, createPasskeyService, createProfileService, createSetupService, getUsersByIds, identityRoutes } from "./modules/identity/index.ts";
+import { createBlobStore } from "./infra/blob/index.ts";
+import { prepareUserDeletion } from "./http/user-delete-cleanup.ts";
 import {
   createInvitationInbox, createInvitationService, createManageService, createPrefsService, createSendInviteEmailHandler,
   hasPendingInviteForEmail, invitationsPlugin, manageWorkspacesPlugin, prefsRoutes, renderInviteEmail,
-  workspacesRoutes, type WorkspaceAccess, type WorkspaceHooks,
+  revokeUserMcpCredentials, workspacesRoutes, type WorkspaceAccess, type WorkspaceHooks,
 } from "./modules/workspaces/index.ts";
 import { loadFixtureExport } from "./modules/importer/index.ts";
 
@@ -120,7 +122,7 @@ function composeInvitations(
   const inbox = createInvitationInbox({ db, write, identity, newId, now });
   const manage = createManageService({ orm: db.orm, write, newId, access, hooks });
   const hasPendingInvite = hasPendingInviteForEmail(db, now);
-  if (env.signupMode.kind === "invite-only") ports.auth.setSignupGate(hasPendingInvite);
+  ports.auth.setSignupGate(hasPendingInvite);
   const register = async (): Promise<void> => {
     await ports.jobs.register({
       name: "send-invite-email",
@@ -137,6 +139,22 @@ function composeInvitations(
 async function isReady(db: Db): Promise<boolean> {
   await db.pool.query("select 1");
   return migrationsCurrent(db.pool);
+}
+
+function buildIdentityOpts(env: Env, db: Db, ports: Ports) {
+  const blob = createBlobStore(env);
+  return {
+    auth: ports.auth,
+    profile: createProfileService({ db }),
+    passkeys: createPasskeyService({ db, auth: ports.auth }),
+    setup: createSetupService({ db, auth: ports.auth, now: systemClock.now }),
+    emailVerification: createEmailVerificationService({ db, mailer: env.mailer.kind === "none" ? null : ports.mailer, appUrl: env.appUrl, newId, now: systemClock.now }),
+    deleteUser: async (userId: Parameters<typeof prepareUserDeletion>[2]) => {
+      const sessionIds = await prepareUserDeletion(db, blob, userId);
+      await ports.auth.notifySessionsRevoked(userId, sessionIds);
+    },
+    onUserBanned: (userId: Parameters<typeof revokeUserMcpCredentials>[1]) => revokeUserMcpCredentials({ orm: db.orm }, userId),
+  };
 }
 
 async function registerHttp(
@@ -164,8 +182,8 @@ async function registerHttp(
   await app.register(securityPlugin, securityOptions(env, deps.web));
   await app.register(ctxPlugin, { auth: ports.auth, newId, clock: systemClock });
   await app.register(healthPlugin, { ready: () => isReady(db) });
-  await app.register(metaPlugin, { version: env.version, capabilities: ports.auth.capabilities });
-  await app.register(identityRoutes({ auth: ports.auth, profile: createProfileService({ db }) }));
+  await app.register(metaPlugin, { version: env.version, capabilities: ports.auth.capabilities, getAllowSignup: () => ports.auth.getAllowPublicSignup() });
+  await app.register(identityRoutes(buildIdentityOpts(env, db, ports)));
   await app.register(workspacesRoutes({ service, access }));
   await app.register(prefsRoutes, { service: prefs });
   await members.register();

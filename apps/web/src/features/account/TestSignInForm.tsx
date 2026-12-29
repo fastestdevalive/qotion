@@ -1,4 +1,5 @@
-import { useId, useRef, useState, type FormEvent, type ReactElement, type Ref } from "react";
+import { useRef, useState, type FormEvent, type ReactElement } from "react";
+import { SignInField } from "./SignInField.tsx";
 
 export interface TestSignInFormProps {
   disabled: boolean;
@@ -11,46 +12,6 @@ const NAME_MAX = 80;
 function emailError(email: string): string | null {
   if (!EMAIL_PATTERN.test(email)) return "Enter a valid email address.";
   return email.toLowerCase().endsWith("@test.local") ? null : "Use an @test.local address for test sign-in.";
-}
-
-interface FieldProps {
-  label: string;
-  type: "email" | "text";
-  name: string;
-  placeholder: string;
-  autoComplete: string;
-  value: string;
-  error: string | null;
-  required?: boolean;
-  maxLength?: number;
-  inputRef?: Ref<HTMLInputElement>;
-  onChange: (value: string) => void;
-}
-
-function Field({ label, error, inputRef, onChange, ...input }: FieldProps): ReactElement {
-  const id = useId();
-  const errorId = `${id}-error`;
-  return (
-    <div className="sign-in__field">
-      <label className="sign-in__label" htmlFor={id}>
-        {label}
-      </label>
-      <input
-        {...input}
-        id={id}
-        ref={inputRef}
-        className="sign-in__input"
-        aria-invalid={error !== null}
-        aria-describedby={error === null ? undefined : errorId}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {error === null ? null : (
-        <p className="sign-in__field-error" id={errorId} role="alert">
-          {error}
-        </p>
-      )}
-    </div>
-  );
 }
 
 /** Dev-only sign-in (shown only when the server reports `capabilities.testAuth`); never a product login. */
@@ -78,7 +39,7 @@ export function TestSignInForm({ disabled, onSubmit }: TestSignInFormProps): Rea
   return (
     <form className="sign-in__form" aria-label="Developer sign-in" noValidate onSubmit={handleSubmit}>
       <p className="sign-in__dev">Dev only: test sign-in</p>
-      <Field
+      <SignInField
         label="Email"
         type="email"
         name="email"
@@ -93,7 +54,7 @@ export function TestSignInForm({ disabled, onSubmit }: TestSignInFormProps): Rea
           setError(null);
         }}
       />
-      <Field
+      <SignInField
         label="Name (optional)"
         type="text"
         name="name"

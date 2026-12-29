@@ -56,7 +56,7 @@ export function createFakeAuth(): FakeAuth {
         seq += 1;
         const sessionId = `fake-session-${seq}`;
         validSessions.add(sessionId);
-        return { index, user, sessionId };
+        return { index, user, sessionId, signedInAt: new Date() };
       });
       devices.set(cookie, next);
     },
@@ -98,6 +98,7 @@ export function createFakeAuth(): FakeAuth {
         user: account.user,
         sessionId: account.sessionId,
         accountIndex: account.index,
+        signedInAt: account.signedInAt,
       };
     },
 
@@ -126,12 +127,106 @@ export function createFakeAuth(): FakeAuth {
       throw new AppError("NOT_FOUND");
     },
 
+    async headersForSession(headers: Headers): Promise<Headers> {
+      return headers;
+    },
+
+    async signUpEmail() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async signInEmail() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async verifyTwoFactorLogin() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async changePassword() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async listUserSessions() {
+      return [];
+    },
+
+    async revokeUserSession() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async enableTwoFactor() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async verifyTwoFactorSetup() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async disableTwoFactor() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async generateBackupCodes() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async finishPasswordSetup() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async adminListUsers() {
+      return [];
+    },
+
+    async adminCreateUser() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async adminSetRole() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async adminBanUser() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async adminUnbanUser() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async adminRevokeUserSessions() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async adminDeleteUser() {
+      throw new AppError("NOT_FOUND");
+    },
+
+    async isUserBanned() {
+      return false;
+    },
+
+    async getAllowPublicSignup() {
+      return false;
+    },
+
+    async setAllowPublicSignup(allow: boolean) {
+      return { allowPublicSignup: allow };
+    },
+
     onUserCreated(fn: (user: AuthUser) => Promise<void>): void {
       userCreatedListeners.push(fn);
     },
 
     onSessionRevoked(fn: (e: { userId: UserId; sessionId: string }) => Promise<void>): void {
       sessionRevokedListeners.push(fn);
+    },
+
+    async notifySessionsRevoked(userId: UserId, sessionIds: readonly string[]): Promise<void> {
+      for (const sessionId of sessionIds) {
+        for (const listener of sessionRevokedListeners) await listener({ userId, sessionId });
+      }
     },
 
     // The fake never creates users through Google, so there is no sign-up to gate.

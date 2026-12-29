@@ -6,7 +6,7 @@ async function openComments(page: Page): Promise<{ panel: Locator; composer: Loc
   await page.goto("/sign-in");
   await page.getByLabel("Email").fill(uniqueEmail("cuj62"));
   await page.getByLabel("Name").fill("VO composer");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/u\/\d+\/w\/[^/]+$/);
   await page.getByRole("button", { name: "New page", exact: true }).first().click();
   await expect(page).toHaveURL(/\/p\/[^/]+$/);

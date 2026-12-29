@@ -8,7 +8,7 @@ async function newPage(page: Page): Promise<void> {
   await page.goto("/sign-in");
   await page.getByLabel("Email").fill(uniqueEmail("cuj34"));
   await page.getByLabel("Name").fill("Editor Tester");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/u\/0\/w\/[^/]+$/);
   await page.getByRole("button", { name: "New page", exact: true }).first().click();
   await expect(page).toHaveURL(/\/p\/[^/]+$/);

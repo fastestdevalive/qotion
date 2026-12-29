@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { closeTestDb, getTestDb } from "../../../test/harness/db.ts";
 import { newId } from "../../ids.ts";
+import { passkeyCookieHeader } from "./cookies.ts";
 import { createAuth } from "./instance.ts";
 import { testAuthPlugin } from "./test-auth-plugin.ts";
 import { createJar } from "./test-jar.ts";
@@ -88,5 +89,14 @@ describe("test-auth locks", () => {
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ code: "FORBIDDEN" });
     expect(res.headers.getSetCookie()).toEqual([]);
+  });
+});
+
+describe("passkeyCookieHeader", () => {
+  it("keeps the challenge and the device sessions, and drops the active session and look-alikes", () => {
+    const sent = "tn.session_token=a; tn.session_token_multi-x=b; xtn.passkey_challenge=c; tn.passkey_challenge=d; theme=dark";
+    expect(passkeyCookieHeader(sent, false)).toBe("tn.passkey_challenge=d; tn.session_token_multi-x=b");
+    expect(passkeyCookieHeader(sent, true)).toBe("");
+    expect(passkeyCookieHeader(null, false)).toBe("");
   });
 });

@@ -1,5 +1,5 @@
 // Creates or completes .env for a local run: generates the app's own secrets and copies the Google OAuth client
-// from the downloaded client_secret*.json. Never prints a value. Run with: pnpm setup:env [path/to/client.json]
+// from the downloaded client_secret*.json, if there is one. Never prints a value. Run with: pnpm setup:env [path/to/client.json]
 // The release image carries this script too: `--dir <folder>` writes .env there and looks for the JSON there.
 import { createECDH, randomBytes } from "node:crypto";
 import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -59,5 +59,5 @@ if (clientFile !== null) {
 
 writeFileSync(envPath, text, { mode: 0o600 });
 chmodSync(envPath, 0o600);
-const google = current("GOOGLE_CLIENT_ID") === "" ? "NOT set (no client_secret*.json found)" : "set";
+const google = current("GOOGLE_CLIENT_ID") === "" ? "off, passkeys only (no client_secret*.json found)" : "on";
 console.log(`.env is ready. Google sign-in: ${google}.`);

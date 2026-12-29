@@ -29,6 +29,27 @@
       "when": 1797576513315,
       "tag": "0003_last_workspace",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798534165044,
+      "tag": "0004_passkeys",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798576885180,
+      "tag": "0005_two_factor",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798579038489,
+      "tag": "0006_admin_users",
+      "breakpoints": true
     }
   ]
 }

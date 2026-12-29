@@ -108,6 +108,15 @@ export {
   type SubmitConsentInput,
 } from "./grants/public.ts";
 export {
+  assertNotLastSharedOwner,
+  deleteTeamRow,
+  deleteWorkspaceRowForce,
+  listUserPersonalWorkspaces,
+  listUserPrivateTeams,
+  purgeUserWorkspaceMemberships,
+  revokeUserMcpCredentials,
+} from "./purge-user.ts";
+export {
   apiTokenRoutes,
   createApiTokenAuth,
   createApiTokenService,

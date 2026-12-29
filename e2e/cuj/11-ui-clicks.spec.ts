@@ -11,7 +11,7 @@ async function signInThroughForm(page: Page, name: string): Promise<{ base: stri
   await page.goto("/sign-in");
   await page.getByLabel("Email").fill(uniqueEmail("ui"));
   await page.getByLabel("Name").fill(name);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/u\/0\/w\/[^/]+$/);
   return { base: new URL(page.url()).pathname };
 }

@@ -68,7 +68,7 @@ async function joinFromInviteLink(
   await expect(page).toHaveURL(/\/sign-in\?next=%2Finvite$/);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Name").fill("Invitee");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/invite$/);
   await page.getByRole("button", { name: "Join", exact: true }).click();
   await expect(page).toHaveURL(/\/u\/0\/w\/[^/]+$/);

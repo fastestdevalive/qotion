@@ -9,7 +9,7 @@ test.describe("CUJ-13 teamspaces UX", () => {
     await page.goto("/sign-in");
     await page.getByLabel("Email").fill(uniqueEmail("cuj13"));
     await page.getByLabel("Name").fill("Teamspace Tester");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page).toHaveURL(/\/u\/0\/w\/[^/]+$/);
 
     // Top 'New page' button works directly without creating a team first.

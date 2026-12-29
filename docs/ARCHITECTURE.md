@@ -115,7 +115,7 @@ Imports point left only. A left module that must trigger a right module's work e
 
 | Order | Module | Owns tables | Notes |
 |---:|---|---|---|
-| 1 | `identity` | Better Auth core + OAuth tables (generated into `tables.ts`) | Better Auth + multi-session + `@better-auth/oauth-provider`/`@better-auth/mcp` (1.7+; `oidcProvider` is gone). **No organization plugin.** Exposes `onUserCreated`, `onUserDeleted` |
+| 1 | `identity` | Better Auth core + OAuth + `passkey` tables (generated into `tables.ts`), `setup_link` | Better Auth + multi-session + `@better-auth/oauth-provider`/`@better-auth/mcp` (1.7+; `oidcProvider` is gone). **No organization plugin.** Exposes `onUserCreated`, `onUserDeleted` |
 | 2 | `workspaces` | `workspaces`, `workspace_members`, `invitations`, `teams`, `team_members`, `api_tokens`, `mcp_grants` | tenancy is ours; workspace/team permission facts. MCP consent: our workspace picker → `mcp_grants`, grant id carried in the token claim, re-checked against live membership on every tool call |
 | 3 | `files` | `files` | BlobStore user; blob GC job |
 | 4 | `content` | `pages`, `page_docs`, `blocks`, `collections`, `collection_properties`, `views`, later page ACLs | sub-areas `pages/ rows/ views/ docs/ page-templates/` (built-in page templates as versioned code, no table; a database's row templates are pages, not these); rows are pages, so one owner; page-level permission facts |

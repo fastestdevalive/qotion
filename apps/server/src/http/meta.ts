@@ -9,7 +9,13 @@ export interface MetaOptions {
     google: boolean;
     testAuth: boolean;
     mcp?: boolean;
+    passkey?: boolean;
+    emailPassword?: boolean;
+    twoFactor?: boolean;
+    allowSignup?: boolean;
+    emailVerification?: boolean;
   };
+  getAllowSignup?: () => Promise<boolean>;
 }
 
 /** Exposes server version, protocol version, and enabled capabilities at `GET /api/v1/meta`. */
@@ -39,15 +45,23 @@ export const metaPlugin: FastifyPluginAsync<MetaOptions> = async (app, opts) => 
         errors: [],
       }),
     },
-    async () => ({
-      serverVersion: opts.version,
-      protocol: 1 as const,
-      minClientVersion: "0.0.0",
-      capabilities: {
-        google: opts.capabilities.google,
-        testAuth: opts.capabilities.testAuth,
-        ...(opts.capabilities.mcp !== undefined ? { mcp: opts.capabilities.mcp } : {}),
-      },
-    }),
+    async () => {
+      const allowSignup = opts.getAllowSignup ? await opts.getAllowSignup() : opts.capabilities.allowSignup;
+      return {
+        serverVersion: opts.version,
+        protocol: 1 as const,
+        minClientVersion: "0.0.0",
+        capabilities: {
+          google: opts.capabilities.google,
+          testAuth: opts.capabilities.testAuth,
+          ...(opts.capabilities.mcp !== undefined ? { mcp: opts.capabilities.mcp } : {}),
+          ...(opts.capabilities.passkey !== undefined ? { passkey: opts.capabilities.passkey } : {}),
+          ...(opts.capabilities.emailPassword !== undefined ? { emailPassword: opts.capabilities.emailPassword } : {}),
+          ...(opts.capabilities.twoFactor !== undefined ? { twoFactor: opts.capabilities.twoFactor } : {}),
+          ...(allowSignup !== undefined ? { allowSignup } : {}),
+          ...(opts.capabilities.emailVerification !== undefined ? { emailVerification: opts.capabilities.emailVerification } : {}),
+        },
+      };
+    },
   );
 };

@@ -45,8 +45,24 @@ export function publicImage(image: string | null): string | null {
   return parsed.success ? parsed.data : null;
 }
 
-export function publicUser(user: AuthUser): { id: AuthUser["id"]; email: string; name: string; image: string | null } {
-  return { id: user.id, email: user.email, name: user.name, image: publicImage(user.image) };
+export function publicUser(user: AuthUser): {
+  id: AuthUser["id"];
+  email: string;
+  name: string;
+  image: string | null;
+  role?: "admin" | "user";
+  twoFactorEnabled?: boolean;
+  emailVerified?: boolean;
+} {
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    image: publicImage(user.image),
+    ...(user.role !== undefined ? { role: user.role } : {}),
+    ...(user.twoFactorEnabled !== undefined ? { twoFactorEnabled: user.twoFactorEnabled } : {}),
+    ...(user.emailVerified !== undefined ? { emailVerified: user.emailVerified } : {}),
+  };
 }
 
 /** Keeps only the in-app path of a Better Auth redirect; null when it is not our sign-in landing page. */

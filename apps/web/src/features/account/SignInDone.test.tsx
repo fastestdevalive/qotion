@@ -21,7 +21,7 @@ describe("SignInDone", () => {
       ...window.location,
       assign,
     });
-    vi.spyOn(accountStore.actions, "finishGoogle").mockResolvedValue(authorizePath);
+    vi.spyOn(accountStore.actions, "finishSignIn").mockResolvedValue(authorizePath);
 
     navigate(`/sign-in/done?next=${encodeURIComponent(authorizePath)}`);
     render(<SignInDone />);
