@@ -26,6 +26,14 @@ export function fork(doc: Y.Doc): Y.Doc {
   return copy;
 }
 
+const opened: (() => void)[] = [];
+
+/** Destroys the editors and clears the page. An editor left open can run its timers after the environment is gone. */
+export function closeEditors(): void {
+  for (const destroy of opened.splice(0)) destroy();
+  document.body.replaceChildren();
+}
+
 export async function openEditor(doc: Y.Doc) {
   const awareness = new Awareness(doc);
   const editor = BlockNoteEditor.create({
@@ -39,6 +47,7 @@ export async function openEditor(doc: Y.Doc) {
     ],
     disableExtensions: ["history"],
   });
+  opened.push(() => editor._tiptapEditor.destroy());
   editor.mount(document.body.appendChild(document.createElement("div")));
   await new Promise((resolve) => setTimeout(resolve, 10));
   const view = editor.prosemirrorView;

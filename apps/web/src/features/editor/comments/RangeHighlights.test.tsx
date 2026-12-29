@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { render, waitFor } from "@testing-library/react";
+import { cleanup, render, waitFor } from "@testing-library/react";
 import { ThreadId } from "@tn/core/contracts";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Awareness } from "y-protocols/awareness";
-import { openEditor, paragraphs } from "./anchors/test-editor.ts";
+import { closeEditors, openEditor, paragraphs } from "./anchors/test-editor.ts";
 import { commentRangesPlugin } from "./rangeDecorations.ts";
 import { RangeHighlights } from "./RangeHighlights.tsx";
 
@@ -20,6 +20,11 @@ vi.mock("../../comments/index.ts", async (importOriginal) => ({
 }));
 
 const ID = ThreadId.parse("00000000-0000-7000-8000-000000000001");
+
+afterEach(() => {
+  cleanup();
+  closeEditors();
+});
 
 describe("RangeHighlights", () => {
   it("reports a resolved range that lost its text, without drawing it", async () => {

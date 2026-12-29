@@ -3,7 +3,7 @@ import { type HealAnchorItem, ThreadId } from "@tn/core/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import { createHealScheduler } from "./healScheduler.ts";
-import { fork, paragraphs, openEditor } from "./anchors/test-editor.ts";
+import { closeEditors, fork, paragraphs, openEditor } from "./anchors/test-editor.ts";
 import { readDocText, type InlineAnchor } from "./anchors/resolve.ts";
 import { rangeChannel, type RangeInput, type RangeThread } from "./rangeChannel.ts";
 import { commentRangesPlugin } from "./rangeDecorations.ts";
@@ -29,7 +29,7 @@ async function setup() {
   return { ...editor, doc, set, spans, range };
 }
 
-afterEach(() => document.body.replaceChildren());
+afterEach(closeEditors);
 
 describe("comment range decorations", () => {
   it("hovers every segment of a cross-block thread", async () => {
