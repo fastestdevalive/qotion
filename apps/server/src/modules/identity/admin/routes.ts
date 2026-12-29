@@ -20,7 +20,7 @@ import { pinnedAccount } from "../pinned.ts";
 
 export interface AdminUsersRoutesOptions {
   auth: Auth;
-  beforeDeleteUser?: (userId: UserId) => Promise<void>;
+  deleteUser?: (userId: UserId) => Promise<void>;
   onUserBanned?: (userId: UserId) => Promise<void>;
 }
 
@@ -143,8 +143,8 @@ function registerRevokeAndDelete(app: FastifyInstance, opts: AdminUsersRoutesOpt
   }, async (req, reply) => {
     const adminId = await requireAdmin(auth, req);
     if (adminId === req.params.userId) throw new AppError("FORBIDDEN", "Cannot delete your own account");
-    if (opts.beforeDeleteUser) {
-      await opts.beforeDeleteUser(req.params.userId);
+    if (opts.deleteUser) {
+      await opts.deleteUser(req.params.userId);
       return reply.code(204).send();
     }
     await auth.adminDeleteUser(req.params.userId);

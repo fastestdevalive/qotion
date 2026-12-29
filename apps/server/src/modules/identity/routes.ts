@@ -32,7 +32,7 @@ export interface IdentityRoutesOptions {
   passkeys: PasskeyService;
   setup: SetupService;
   emailVerification?: EmailVerificationService;
-  beforeDeleteUser?: (userId: UserId) => Promise<void>;
+  deleteUser?: (userId: UserId) => Promise<void>;
   onUserBanned?: (userId: UserId) => Promise<void>;
 }
 
@@ -239,7 +239,7 @@ export function identityRoutes(opts: IdentityRoutesOptions): FastifyPluginAsync 
     await app.register(securityRoutes(opts.auth, opts.emailVerification));
     await app.register(adminUsersRoutes({
       auth: opts.auth,
-      ...(opts.beforeDeleteUser ? { beforeDeleteUser: opts.beforeDeleteUser } : {}),
+      ...(opts.deleteUser ? { deleteUser: opts.deleteUser } : {}),
       ...(opts.onUserBanned ? { onUserBanned: opts.onUserBanned } : {}),
     }));
   };

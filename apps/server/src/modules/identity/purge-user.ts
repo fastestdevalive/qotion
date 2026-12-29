@@ -39,12 +39,13 @@ export async function findFallbackUserId(db: Pick<Db, "orm">, excludeUserId: Use
   return row ? UserId.parse(row.id) : null;
 }
 
-/** Deletes OAuth tokens/consents, sessions, and finally the user row. */
-export async function deleteUserIdentityRows(db: Pick<Db, "orm">, userId: UserId): Promise<void> {
+/** Deletes OAuth tokens/consents, sessions, and finally the user row. Returns deleted session IDs. */
+export async function deleteUserIdentityRows(db: Pick<Db, "orm">, userId: UserId): Promise<string[]> {
   await db.orm.delete(oauthAccessToken).where(eq(oauthAccessToken.userId, userId));
   await db.orm.delete(oauthRefreshToken).where(eq(oauthRefreshToken.userId, userId));
   await db.orm.delete(oauthConsent).where(eq(oauthConsent.userId, userId));
-  await db.orm.delete(session).where(eq(session.userId, userId));
+  const sessions = await db.orm.delete(session).where(eq(session.userId, userId)).returning({ id: session.id });
   const deleted = await db.orm.delete(user).where(eq(user.id, userId)).returning({ id: user.id });
   if (deleted.length === 0) throw new AppError("NOT_FOUND");
+  return sessions.map((s) => s.id);
 }

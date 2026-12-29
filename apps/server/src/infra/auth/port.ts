@@ -166,6 +166,7 @@ export interface Auth {
   setAllowPublicSignup(allow: boolean, updatedBy: UserId): Promise<{ allowPublicSignup: boolean }>;
   onUserCreated(fn: (user: AuthUser) => Promise<void>): void;
   onSessionRevoked(fn: (e: { userId: UserId; sessionId: string }) => Promise<void>): void;
+  notifySessionsRevoked(userId: UserId, sessionIds: readonly string[]): Promise<void>;
   /** Invite-only: a missing gate or a throw denies. */
   setSignupGate(fn: SignupGate | null): void;
   readonly capabilities: {

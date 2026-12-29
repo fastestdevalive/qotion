@@ -10,7 +10,7 @@ import type { Db } from "../../db/client.ts";
 import * as identityTables from "../../modules/identity/tables.ts";
 import type { SignupMode } from "../../env.ts";
 import { isLocalAppUrl, supportsPasskeys } from "../../env-exposure.ts";
-import { createAdminUserOps, extractUserIdFromSignup } from "./auth-admin.ts";
+import { createAdminUserOps, extractUserIdFromSignup, isBannedById } from "./auth-admin.ts";
 import { createEmailAuthOps } from "./auth-email.ts";
 import { callBa, headersForSessionToken, stripCookie, type BaCallContext } from "./auth-helpers.ts";
 import { makeRegistrationOps, resolveEffectiveSignupMode } from "./auth-registration.ts";
@@ -48,8 +48,8 @@ interface HookState {
   adminBypass: AsyncLocalStorage<boolean>;
 }
 
-/** Better Auth database hooks: the sign-up guard and the two event fan-outs. */
-function buildHooks(opts: CreateAuthOptions, state: HookState) {
+/** Better Auth database hooks: the sign-up guard, ban check, and event fan-outs. */
+function buildHooks(opts: CreateAuthOptions, state: HookState, orm: Db["orm"]) {
   return {
     user: {
       create: {
@@ -63,20 +63,21 @@ function buildHooks(opts: CreateAuthOptions, state: HookState) {
           });
           if (!allowed) throw new APIError("FORBIDDEN", { code: "SIGNUP_CLOSED", message: "Sign-up is closed" });
         },
-        after: async (user: { id: string; email: string; name: string; image?: string | null; twoFactorEnabled?: boolean | null; emailVerified?: boolean | null }) => {
-          const u = toAuthUser(user);
-          for (const fn of state.userCreated) await fn(u);
+        after: async (u: { id: string; email: string; name: string; image?: string | null; twoFactorEnabled?: boolean | null; emailVerified?: boolean | null }) => {
+          for (const fn of state.userCreated) await fn(toAuthUser(u));
         },
       },
     },
     session: {
-      delete: {
-        after: async (session: { id: string; userId: string }) => {
-          if (state.suppressSessionRevoked.getStore() === true) return;
-          const e = { userId: UserId.parse(session.userId), sessionId: session.id };
-          for (const fn of state.sessionRevoked) await fn(e);
+      create: {
+        before: async (session: { userId: string }) => {
+          if (await isBannedById(orm, session.userId)) throw new APIError("FORBIDDEN", { code: "BANNED_USER", message: "Account is banned" });
         },
       },
+      delete: { after: async (s: { id: string; userId: string }) => {
+        if (state.suppressSessionRevoked.getStore() === true) return;
+        for (const fn of state.sessionRevoked) await fn({ userId: UserId.parse(s.userId), sessionId: s.id });
+      } },
     },
   };
 }
@@ -122,7 +123,7 @@ function makeBaseAuthConfig(opts: CreateAuthOptions, state: HookState, orm = opt
     socialProviders: opts.google ? { google: googleProvider(opts.google) } : {},
     trustedOrigins: [opts.appUrl],
     advanced: { database: { generateId: () => opts.newId() }, ...cookieConfig(opts.isProduction) },
-    databaseHooks: buildHooks(opts, state),
+    databaseHooks: buildHooks(opts, state, orm),
   };
 }
 
@@ -214,11 +215,8 @@ function makeHeadersForSession(backend: SessionBackend, secret: string, cookieNa
 
 const CALLBACK_PATH = "/api/auth/callback/google";
 const OAUTH_ALLOWED_ROUTES = new Set([
-  "POST /api/auth/oauth2/register",
-  "GET /api/auth/oauth2/authorize",
-  "POST /api/auth/oauth2/token",
-  "GET /.well-known/oauth-protected-resource",
-  "GET /.well-known/oauth-protected-resource/mcp",
+  "POST /api/auth/oauth2/register", "GET /api/auth/oauth2/authorize", "POST /api/auth/oauth2/token",
+  "GET /.well-known/oauth-protected-resource", "GET /.well-known/oauth-protected-resource/mcp",
 ]);
 
 function isHandleAllowed(request: Request, extraPrefixes: readonly string[], oauthEnabled: boolean): boolean {
@@ -233,13 +231,14 @@ function extraPrefixes(opts: CreateAuthOptions): string[] {
   return (opts.extraPlugins ?? []).map((plugin) => `/api/auth/${plugin.id}/`);
 }
 
-function createOAuthBackend(ba: OAuthBetterAuthInstance): OAuthBackend {
+function createOAuthBackend(ba: OAuthBetterAuthInstance, db: Pick<Db, "orm">): OAuthBackend {
   return {
     getJwks: () => ba.api.getJwks({}),
     oauth2Consent: (i) => ba.api.oauth2Consent(i),
     getSessionUserId: async (headers) => {
       const s = await ba.api.getSession({ headers });
-      return typeof s?.user?.id === "string" ? s.user.id : null;
+      if (typeof s?.user?.id !== "string") return null;
+      return (await isBannedById(db.orm, s.user.id)) ? null : s.user.id;
     },
     authServerMetadata: buildOAuthMetadataFetcher(ba),
   };
@@ -270,7 +269,7 @@ function initBaInstance(opts: CreateAuthOptions, state: HookState) {
     if (ref.ops === undefined) throw new Error("OAuth ops not initialized");
     return ref.ops.resolveConsentClaim;
   });
-  ref.ops = createOAuthOps({ db: opts.db, appUrl: opts.appUrl, secret: opts.secret, backend: createOAuthBackend(ba) });
+  ref.ops = createOAuthOps({ db: opts.db, appUrl: opts.appUrl, secret: opts.secret, backend: createOAuthBackend(ba, opts.db) });
   return { ba, oauthOps: ref.ops, oauthEnabled };
 }
 
@@ -297,7 +296,7 @@ export function createAuth(opts: CreateAuthOptions): Auth {
     ...emailOps,
     ...createUserSessionOps(opts.db, onRevoked),
     ...createTwoFactorOps(callCtx, { cookieName, isProduction: opts.isProduction, runWithSessionRotation: (fn) => state.suppressSessionRevoked.run(true, fn) }),
-    ...makeRegistrationOps(opts.db, opts.signupMode.kind === "open"),
+    ...makeRegistrationOps(opts.db, opts.signupMode.kind !== "invite-only"),
     ...createAdminUserOps({
       db: opts.db, runAsAdmin: (fn) => state.adminBypass.run(true, fn), onSessionRevoked: onRevoked,
       signUpWithPassword: async (body) => extractUserIdFromSignup((await callBa(callCtx, { method: "POST", path: "/api/auth/sign-up/email", headers: new Headers({ origin: new URL(opts.appUrl).origin }), body })).json),
@@ -309,8 +308,9 @@ export function createAuth(opts: CreateAuthOptions): Auth {
     ),
     onUserCreated: (fn) => void state.userCreated.push(fn),
     onSessionRevoked: (fn) => void state.sessionRevoked.push(fn),
+    notifySessionsRevoked: async (userId, sessionIds) => { for (const sessionId of sessionIds) await onRevoked({ userId, sessionId }); },
     setSignupGate: (fn) => { state.gate = fn; },
-    capabilities: { google: opts.google !== null, testAuth: opts.testAuth, mcp: oauthEnabled, passkey: passkeys !== undefined, emailPassword: true, twoFactor: true, allowSignup: opts.signupMode.kind === "open", emailVerification: opts.emailVerificationEnabled === true },
+    capabilities: { google: opts.google !== null, testAuth: opts.testAuth, mcp: oauthEnabled, passkey: passkeys !== undefined, emailPassword: true, twoFactor: true, allowSignup: opts.signupMode.kind !== "invite-only", emailVerification: opts.emailVerificationEnabled === true },
     sessionCookieName: cookieName,
     ...(oauthOps !== undefined ? { oauth: oauthOps } : {}),
     ...(passkeys !== undefined ? { passkeys } : {}),

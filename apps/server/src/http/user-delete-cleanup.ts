@@ -5,7 +5,7 @@ import { runInTx } from "../db/tx.ts";
 import type { BlobStore } from "../infra/blob/port.ts";
 import { purgePagesComments, purgeWorkspaceComments } from "../modules/comments/index.ts";
 import { listTeamPageIds, purgeTeamContent, purgeWorkspaceContent } from "../modules/content/index.ts";
-import { purgeWorkspaceFiles } from "../modules/files/index.ts";
+import { collectAndPurgePagesFileRows, collectAndPurgeWorkspaceFileRows, deleteFileBlobs } from "../modules/files/index.ts";
 import { assertCanDeleteAdminUser, deleteUserIdentityRows, findFallbackUserId } from "../modules/identity/index.ts";
 import { purgeUserNotifications, purgeWorkspaceNotifications } from "../modules/notifications/index.ts";
 import {
@@ -17,45 +17,53 @@ import {
   purgeUserWorkspaceMemberships,
 } from "../modules/workspaces/index.ts";
 
-/**
- * Deletes a user safely by orchestrating each module's own purge helpers (no cross-module raw SQL):
- * - Guards against deleting the last active admin or last owner of a shared workspace.
- * - Purges the user's personal workspaces (including pages, files/blobs, comments, notifications).
- * - Permanently deletes the user's Private teams and private pages in shared workspaces (never exposing them).
- * - Removes remaining user-owned rows, reassigns shared workspace/team `createdBy`, and deletes the user.
- */
-export async function prepareUserDeletion(db: Db, blob: BlobStore, userId: UserId): Promise<void> {
-  await runInTx(db.pool, async (tx) => {
-    await assertCanDeleteAdminUser({ orm: tx.orm }, userId);
-    await assertNotLastSharedOwner({ orm: tx.orm }, userId);
-  });
-
-  const personalWorkspaces = await listUserPersonalWorkspaces({ orm: db.orm }, userId);
+async function purgePersonalWorkspacesTx(orm: Db["orm"], userId: UserId): Promise<string[]> {
+  const blobKeys: string[] = [];
+  const personalWorkspaces = await listUserPersonalWorkspaces({ orm }, userId);
   for (const wsId of personalWorkspaces) {
-    await runInTx(db.pool, (tx) => purgeWorkspaceNotifications({ orm: tx.orm }, wsId));
-    await runInTx(db.pool, (tx) => purgeWorkspaceComments({ orm: tx.orm }, wsId));
-    await runInTx(db.pool, (tx) => purgeWorkspaceContent({ orm: tx.orm }, wsId));
-    await runInTx(db.pool, (tx) => purgeWorkspaceFiles({ db: { orm: tx.orm }, blob }, wsId));
-    await runInTx(db.pool, (tx) => purgeWorkspaceActivity({ orm: tx.orm }, wsId));
-    await deleteWorkspaceRowForce({ orm: db.orm }, wsId);
+    await purgeWorkspaceNotifications({ orm }, wsId);
+    await purgeWorkspaceComments({ orm }, wsId);
+    await purgeWorkspaceContent({ orm }, wsId);
+    blobKeys.push(...(await collectAndPurgeWorkspaceFileRows({ orm }, wsId)));
+    await purgeWorkspaceActivity({ orm }, wsId);
+    await deleteWorkspaceRowForce({ orm }, wsId);
   }
+  return blobKeys;
+}
 
-  const privateTeams = await listUserPrivateTeams({ orm: db.orm }, userId);
+async function purgePrivateTeamsTx(orm: Db["orm"], userId: UserId): Promise<string[]> {
+  const blobKeys: string[] = [];
+  const privateTeams = await listUserPrivateTeams({ orm }, userId);
   for (const teamId of privateTeams) {
-    await runInTx(db.pool, async (tx) => {
-      const pageIds = await listTeamPageIds({ orm: tx.orm }, teamId);
-      await purgePagesComments({ orm: tx.orm }, pageIds);
-      await purgeTeamContent({ orm: tx.orm }, teamId);
-      await deleteTeamRow({ orm: tx.orm }, teamId);
-    });
+    const pageIds = await listTeamPageIds({ orm }, teamId);
+    await purgePagesComments({ orm }, pageIds);
+    blobKeys.push(...(await collectAndPurgePagesFileRows({ orm }, pageIds)));
+    await purgeTeamContent({ orm }, teamId);
+    await deleteTeamRow({ orm }, teamId);
   }
+  return blobKeys;
+}
 
-  await runInTx(db.pool, async (tx) => {
+/**
+ * Deletes a user atomically in a single transaction holding the admin advisory lock:
+ * - Guards against deleting the last active admin or last owner of a shared workspace.
+ * - Purges the user's personal workspaces (pages, files, comments, notifications).
+ * - Permanently deletes the user's Private teams, private pages, and private files in shared workspaces.
+ * - Removes remaining user-owned rows, reassigns shared workspace/team `createdBy`, and deletes the user.
+ * - Deletes collected blobs after commit and returns revoked session IDs for `onSessionRevoked` fan-out.
+ */
+export async function prepareUserDeletion(db: Db, blob: BlobStore, userId: UserId): Promise<string[]> {
+  const { blobKeys, sessionIds } = await runInTx(db.pool, async (tx) => {
     await assertCanDeleteAdminUser({ orm: tx.orm }, userId);
     await assertNotLastSharedOwner({ orm: tx.orm }, userId);
+    const wsBlobKeys = await purgePersonalWorkspacesTx(tx.orm, userId);
+    const teamBlobKeys = await purgePrivateTeamsTx(tx.orm, userId);
     const fallbackUserId = await findFallbackUserId({ orm: tx.orm }, userId);
     await purgeUserNotifications({ orm: tx.orm }, userId);
     await purgeUserWorkspaceMemberships({ orm: tx.orm }, userId, fallbackUserId);
-    await deleteUserIdentityRows({ orm: tx.orm }, userId);
+    const deletedSessionIds = await deleteUserIdentityRows({ orm: tx.orm }, userId);
+    return { blobKeys: [...wsBlobKeys, ...teamBlobKeys], sessionIds: deletedSessionIds };
   });
+  await deleteFileBlobs(blob, blobKeys);
+  return sessionIds;
 }

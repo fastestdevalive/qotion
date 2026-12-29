@@ -6,8 +6,8 @@ import { createDb, type Db } from "./db/client.ts";
 import { migrateToHead } from "./db/migrate.ts";
 import { loadEnv, type Env } from "./env.ts";
 import { newId, systemClock } from "./ids.ts";
-import { firstAccountLink } from "./modules/identity/index.ts";
-import { user as userTable } from "./modules/identity/tables.ts";
+import { firstAccountLink, requestSetupLink } from "./modules/identity/index.ts";
+import { session as sessionTable, user as userTable } from "./modules/identity/tables.ts";
 import { teams as teamsTable, workspaces as workspacesTable } from "./modules/workspaces/tables.ts";
 
 class CookieJar {
@@ -181,6 +181,31 @@ describe("Admin roles, Users management, live registration toggle, MCP ban, and 
     expect(banRes.statusCode).toBe(200);
     expect((await req(app, ORIGIN, { method: "GET", url: "/api/v1/workspaces", jar: bobJar, pin: bobPin })).statusCode).toBe(401);
     expect((await req(app, ORIGIN, { method: "POST", url: "/mcp", bearer: bobPat, payload: { jsonrpc: "2.0", id: 1, method: "tools/list" } })).statusCode).toBe(401);
+
+    // 5b. adminCreateUser leaves zero phantom sessions for the newly created user
+    const createdByAdmin = await req(app, ORIGIN, {
+      method: "POST",
+      url: "/api/v1/admin/users",
+      jar: adminJar,
+      pin: adminPin,
+      payload: { name: "Carol", email: "carol@example.com", password: "CarolPassword!2026", role: "user" },
+    });
+    expect(createdByAdmin.statusCode).toBe(201);
+    const carolId = createdByAdmin.json().id as string;
+    expect(await db.orm.select().from(sessionTable).where(eq(sessionTable.userId, carolId))).toHaveLength(0);
+
+    // 5c. Banned user cannot consume a recovery setup link
+    await req(app, ORIGIN, { method: "POST", url: `/api/v1/admin/users/${carolId}/ban`, jar: adminJar, pin: adminPin, payload: {} });
+    const carolRecovery = await requestSetupLink({ env, db, now: systemClock.now }, "carol@example.com");
+    const carolToken = new URL(carolRecovery).hash.slice(1);
+    const bannedSetup = await req(app, ORIGIN, {
+      method: "POST",
+      url: "/api/v1/setup/password",
+      payload: { token: carolToken, password: "NewCarolPassword!2026" },
+    });
+    expect(bannedSetup.statusCode).toBe(403);
+    expect(await db.orm.select().from(sessionTable).where(eq(sessionTable.userId, carolId))).toHaveLength(0);
+    await req(app, ORIGIN, { method: "DELETE", url: `/api/v1/admin/users/${carolId}`, jar: adminJar, pin: adminPin, payload: {} });
 
     await req(app, ORIGIN, { method: "POST", url: `/api/v1/admin/users/${bobId}/unban`, jar: adminJar, pin: adminPin, payload: {} });
 

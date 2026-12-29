@@ -1,8 +1,11 @@
+import { eq } from "drizzle-orm";
 import { UserId, type PasskeyAttestation, type SetupAccount } from "@tn/core/contracts";
 import type { Db } from "../../../db/client.ts";
 import { AppError } from "../../../errors.ts";
 import type { Auth, AuthUser } from "../../../infra/auth/port.ts";
+import { isUserBanned } from "../../../infra/auth/session.ts";
 import { requirePasskeys } from "../sign-in-guard.ts";
+import { user } from "../tables.ts";
 import { getUsersByIds } from "../users.ts";
 import { hashSetupToken } from "./link.ts";
 import { deleteSetupLink, deleteSetupLinksFor, findSetupLink, hasUsers, lockSignUps } from "./repo.ts";
@@ -79,6 +82,12 @@ async function linkOwner(db: Pick<Db, "orm">, linkId: string, now: Date): Promis
   }
   const [owner] = await getUsersByIds(db, [UserId.parse(link.userId)]);
   if (owner === undefined) throw new AppError("SETUP_LINK_INVALID");
+  const [banRow] = await db.orm
+    .select({ banned: user.banned, banExpires: user.banExpires })
+    .from(user)
+    .where(eq(user.id, owner.id))
+    .limit(1);
+  if (banRow !== undefined && isUserBanned(banRow)) throw new AppError("FORBIDDEN", "Account is banned");
   return owner;
 }
 

@@ -17,7 +17,7 @@ export async function resolveEffectiveSignupMode(db: Pick<Db, "orm">, baseMode: 
     .where(eq(authSettings.id, SETTINGS_ROW_ID))
     .limit(1);
   if (!row) return baseMode;
-  return row.allowPublicSignup ? { kind: "open" } : { kind: "invite-only" };
+  return row.allowPublicSignup ? (baseMode.kind === "domains" ? baseMode : { kind: "open" }) : { kind: "invite-only" };
 }
 
 export function makeRegistrationOps(db: Pick<Db, "orm">, defaultAllow: boolean) {

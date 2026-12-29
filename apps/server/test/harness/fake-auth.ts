@@ -223,6 +223,12 @@ export function createFakeAuth(): FakeAuth {
       sessionRevokedListeners.push(fn);
     },
 
+    async notifySessionsRevoked(userId: UserId, sessionIds: readonly string[]): Promise<void> {
+      for (const sessionId of sessionIds) {
+        for (const listener of sessionRevokedListeners) await listener({ userId, sessionId });
+      }
+    },
+
     // The fake never creates users through Google, so there is no sign-up to gate.
     setSignupGate: (() => undefined) satisfies (fn: SignupGate | null) => void,
   };

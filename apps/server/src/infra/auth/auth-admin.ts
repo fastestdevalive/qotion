@@ -114,6 +114,15 @@ async function deleteUserImpl(deps: AdminOpsDeps, userId: UserId): Promise<void>
   for (const s of deletedSessions) await deps.onSessionRevoked({ userId, sessionId: s.id });
 }
 
+export async function isBannedById(orm: Pick<Db, "orm">["orm"], userId: string): Promise<boolean> {
+  const [row] = await orm
+    .select({ banned: userTable.banned, banExpires: userTable.banExpires })
+    .from(userTable)
+    .where(eq(userTable.id, userId))
+    .limit(1);
+  return row !== undefined && isUserBanned(row);
+}
+
 export function createAdminUserOps(deps: AdminOpsDeps): AdminUserOps {
   const { db } = deps;
   return {
@@ -121,7 +130,10 @@ export function createAdminUserOps(deps: AdminOpsDeps): AdminUserOps {
       return (await db.orm.select(adminUserColumns).from(userTable).orderBy(desc(userTable.createdAt))).map(toAdminUser);
     },
     async adminCreateUser(body) {
-      const createdId = await deps.runAsAdmin(() => deps.signUpWithPassword(body));
+      const createdId = await deps.runAsAdmin(() =>
+        deps.signUpWithPassword({ name: body.name, email: body.email, password: body.password }),
+      );
+      await db.orm.delete(sessionTable).where(eq(sessionTable.userId, createdId));
       const [updated] = await db.orm.update(userTable).set({ role: body.role }).where(eq(userTable.id, createdId)).returning(adminUserColumns);
       if (!updated) throw new AppError("INTERNAL", "Created user missing");
       return toAdminUser(updated);
@@ -143,10 +155,7 @@ export function createAdminUserOps(deps: AdminOpsDeps): AdminUserOps {
       await deleteSessionsAndNotify(deps, userId);
     },
     adminDeleteUser: (userId) => deleteUserImpl(deps, userId),
-    async isUserBanned(userId) {
-      const [row] = await db.orm.select({ banned: userTable.banned, banExpires: userTable.banExpires }).from(userTable).where(eq(userTable.id, userId)).limit(1);
-      return row !== undefined && isUserBanned(row);
-    },
+    isUserBanned: (userId) => isBannedById(db.orm, userId),
   };
 }
 

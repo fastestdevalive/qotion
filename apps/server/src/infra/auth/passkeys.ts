@@ -75,6 +75,9 @@ export function createPasskeys(deps: PasskeyDeps): AuthPasskeys {
       const body = { response: { ...response, clientExtensionResults: {} } };
       const call = auth.api.verifyPasskeyAuthentication({ headers: ceremonyHeaders(headers), body, returnHeaders: true });
       const res = await call.catch((err: unknown) => {
+        if (isAPIError(err) && (err.body?.code === "BANNED_USER" || err.statusCode === 403)) {
+          throw new AppError("FORBIDDEN", "Account is banned");
+        }
         // Better Auth reports whatever breaks after this point as the same 400 as a bad signature
         if (verified) throw new Error("Passkey sign-in failed after the passkey was accepted", { cause: err });
         return rejectPasskey(err);
@@ -167,5 +170,8 @@ async function createFirstUser(config: BetterAuthOptions, orm: Db["orm"], accoun
 /** Only for a refused passkey; what broke on our side stays a server error */
 function rejectPasskey(err: unknown): never {
   if (!isAPIError(err) || err.statusCode >= 500) throw err;
+  if (err.body?.code === "BANNED_USER" || err.statusCode === 403) {
+    throw new AppError("FORBIDDEN", "Account is banned");
+  }
   throw new AppError(err.body?.code === "PASSKEY_NOT_FOUND" ? "PASSKEY_UNKNOWN" : "PASSKEY_REJECTED");
 }

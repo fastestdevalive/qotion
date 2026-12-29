@@ -39,4 +39,10 @@ export {
 
 export { findImageFile, findUploadedFile } from "./cover-image.ts";
 export { moveFileOrigin } from "./page-refs.ts";
-export { purgeWorkspaceFiles, type PurgeWorkspaceFilesDeps } from "./purge-workspace.ts";
+export {
+  collectAndPurgePagesFileRows,
+  collectAndPurgeWorkspaceFileRows,
+  deleteFileBlobs,
+  purgeWorkspaceFiles,
+  type PurgeWorkspaceFilesDeps,
+} from "./purge-workspace.ts";

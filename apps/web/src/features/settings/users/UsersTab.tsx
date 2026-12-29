@@ -123,8 +123,7 @@ function CreateUserForm({ pin, onCreated }: { pin: Pin; onCreated(): Promise<voi
             onClick={() => {
               const generated = generateTempPassword();
               setPassword(generated);
-              void copyText(generated);
-              toastStore.show({ message: "Generated password copied" });
+              void copyText(generated).then(() => toastStore.show({ message: "Generated password copied" }));
             }}
           >
             Generate
@@ -169,7 +168,7 @@ function UserRow(props: {
         <button type="button" className="settings-btn" disabled={busy || (!u.banned && isLastAdmin)} onClick={() => onAction(() => (u.banned ? adminUsersApi.unban(pin, u.id) : adminUsersApi.ban(pin, u.id)), u.banned ? "User unbanned" : "User banned", isSelf && !u.banned)}>
           {u.banned ? "Unban" : "Ban"}
         </button>
-        <button type="button" className="settings-btn" disabled={busy} onClick={() => onAction(() => adminUsersApi.revokeSessions(pin, u.id), "Sessions revoked")}>
+        <button type="button" className="settings-btn" disabled={busy} onClick={() => onAction(() => adminUsersApi.revokeSessions(pin, u.id), "Sessions revoked", isSelf)}>
           Revoke sessions
         </button>
         <button type="button" className="settings-btn" disabled={busy || isSelf || isLastAdmin} onClick={() => { if (window.confirm(`Delete user "${u.email}"? Their personal workspace and private notes in shared workspaces will be permanently deleted.`)) onAction(() => adminUsersApi.remove(pin, u.id), "User deleted"); }}>
@@ -188,29 +187,30 @@ export function UsersTab(): ReactElement {
 
   const account = current?.index;
   const userId = current?.user.userId;
+  const isAdmin = current?.user.role === "admin";
   const pin = useMemo<Pin | null>(() => (account !== undefined && userId !== undefined ? { account, userId } : null), [account, userId]);
 
   const load = useCallback(async () => {
-    if (!pin) return;
+    if (!pin || !isAdmin) return;
     try {
       const res = await adminUsersApi.list(pin);
       setUsers(res.users);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load users.");
     }
-  }, [pin]);
+  }, [pin, isAdmin]);
 
   useEffect(() => {
-    if (!pin) return;
+    if (!pin || !isAdmin) return;
     let active = true;
     adminUsersApi.list(pin).then(
       (res) => { if (active) setUsers(res.users); },
       (err: unknown) => { if (active) setError(err instanceof Error ? err.message : "Could not load users."); },
     );
     return () => { active = false; };
-  }, [pin]);
+  }, [pin, isAdmin]);
 
-  if (!current || !pin || current.user.role !== "admin") {
+  if (!current || !pin || !isAdmin) {
     return <p className="admin-users__hint">Admin access is required to manage users.</p>;
   }
 

@@ -122,7 +122,7 @@ function composeInvitations(
   const inbox = createInvitationInbox({ db, write, identity, newId, now });
   const manage = createManageService({ orm: db.orm, write, newId, access, hooks });
   const hasPendingInvite = hasPendingInviteForEmail(db, now);
-  if (env.signupMode.kind === "invite-only") ports.auth.setSignupGate(hasPendingInvite);
+  ports.auth.setSignupGate(hasPendingInvite);
   const register = async (): Promise<void> => {
     await ports.jobs.register({
       name: "send-invite-email",
@@ -149,7 +149,10 @@ function buildIdentityOpts(env: Env, db: Db, ports: Ports) {
     passkeys: createPasskeyService({ db, auth: ports.auth }),
     setup: createSetupService({ db, auth: ports.auth, now: systemClock.now }),
     emailVerification: createEmailVerificationService({ db, mailer: env.mailer.kind === "none" ? null : ports.mailer, appUrl: env.appUrl, newId, now: systemClock.now }),
-    beforeDeleteUser: (userId: Parameters<typeof prepareUserDeletion>[2]) => prepareUserDeletion(db, blob, userId),
+    deleteUser: async (userId: Parameters<typeof prepareUserDeletion>[2]) => {
+      const sessionIds = await prepareUserDeletion(db, blob, userId);
+      await ports.auth.notifySessionsRevoked(userId, sessionIds);
+    },
     onUserBanned: (userId: Parameters<typeof revokeUserMcpCredentials>[1]) => revokeUserMcpCredentials({ orm: db.orm }, userId),
   };
 }
