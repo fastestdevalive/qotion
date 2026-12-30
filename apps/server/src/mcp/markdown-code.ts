@@ -4,7 +4,9 @@
 // image as a link.
 
 type Fence = { char: "`" | "~"; length: number; quotes: number[] };
-type State = { fence: Fence | null; indented: boolean; listIndent: number; prevBlank: boolean; lastText: string | null };
+type State = { fence: Fence | null; indented: boolean; listIndents: number[]; prevBlank: boolean; lastText: string | null };
+
+const listIndent = (s: State): number => s.listIndents.at(-1) ?? 0;
 
 const QUOTE = /^(?:[ ]{0,3}>[ ]?)+/;
 // Lines are split on LF. A trailing CR belongs to the original Markdown and must survive rewrites.
@@ -24,16 +26,17 @@ const indentWidth = (line: string, start = 0): number => {
 
 /** Consume nested markers on the same line. Each quote starts a new indentation
  * context, but tab stops still use the column in the original line. */
-function blockContent(line: string) {
+function blockContent(line: string, listIndents: number[]) {
   let content = line;
   let column = 0;
   let base = 0;
-  let listed = false;
   let indented = false;
   const quotes: number[] = [];
   while (content !== "") {
     const quote = /^[ ]{0,3}>[ ]?/.exec(content);
     if (quote !== null) {
+      // A quote inside a list starts its own content columns.
+      if (column > base) listIndents.length = 0;
       quotes.push(column - base);
       column += quote[0].length;
       base = column;
@@ -42,7 +45,6 @@ function blockContent(line: string) {
     }
     const match = LIST_ITEM.exec(content);
     if (match === null) break;
-    listed = true;
     const marker = indentWidth((match[1] ?? "").replace(/\S/g, " "), column);
     column = indentWidth(match[2] ?? "", marker);
     content = content.slice(match[0].length);
@@ -50,10 +52,11 @@ function blockContent(line: string) {
     if (column - marker > 4 && content !== "") {
       column = marker + 1;
       indented = true;
-      break;
     }
+    listIndents.push(column - base);
+    if (indented) break;
   }
-  return { content, column: listed ? column - base : null, indented, quotes };
+  return { content, indented, quotes };
 }
 
 function openFence(body: string, quotes: number[]): Fence | null {
@@ -96,7 +99,7 @@ function inFence(line: string, s: State): boolean {
   }
   const { body, offset } = rest;
   if (body.trim() === "") return true;
-  const indent = indentWidth(body, offset) - offset - s.listIndent;
+  const indent = indentWidth(body, offset) - offset - listIndent(s);
   if (indent < 0) {
     s.fence = null;
     return false;
@@ -107,8 +110,8 @@ function inFence(line: string, s: State): boolean {
 
 /** Indented code needs four extra columns after the list padding. Keep Notion's tag children as text. */
 function opensIndentedCode(indent: number, s: State): boolean {
-  if (indent < s.listIndent + 4 || !s.prevBlank) return false;
-  if (s.listIndent > 0 || s.lastText === null) return true;
+  if (indent < listIndent(s) + 4 || !s.prevBlank) return false;
+  if (listIndent(s) > 0 || s.lastText === null) return true;
   return indentWidth(s.lastText) < 4 && !s.lastText.trimStart().startsWith("<");
 }
 
@@ -122,10 +125,10 @@ function isCodeLine(line: string, s: State): boolean {
   }
   const offset = line.length - body.length;
   const indent = indentWidth(body, offset) - offset;
-  if (s.indented && indent >= s.listIndent + 4) return true;
-  if (indent < s.listIndent) {
-    // The same line can start another block outside this item.
-    s.listIndent = 0;
+  if (s.indented && indent >= listIndent(s) + 4) return true;
+  if (indent < listIndent(s)) {
+    // A sibling or continuation may still be inside a parent item.
+    while (indent < listIndent(s)) s.listIndents.pop();
     s.prevBlank = true;
     s.lastText = null;
   }
@@ -136,8 +139,7 @@ function isCodeLine(line: string, s: State): boolean {
 
 /** A non-blank line outside code: opens a fence or an indented block, or is text. */
 function startsCode(line: string, body: string, s: State): boolean {
-  const item = blockContent(line);
-  s.listIndent = item.column ?? s.listIndent;
+  const item = blockContent(line, s.listIndents);
   s.indented = item.indented;
   s.fence = item.indented ? null : openFence(item.content, item.quotes);
   const code = s.fence !== null || s.indented;
@@ -176,7 +178,7 @@ function outsideCodeSpans(line: string, fn: (text: string) => string): string {
 
 /** Applies `fn` to every piece of `md` that is not code; code is kept byte for byte. */
 export function mapOutsideCode(md: string, fn: (text: string) => string): string {
-  const s: State = { fence: null, indented: false, listIndent: 0, prevBlank: true, lastText: null };
+  const s: State = { fence: null, indented: false, listIndents: [], prevBlank: true, lastText: null };
   return md
     .split("\n")
     .map((line) => (isCodeLine(line, s) ? line : outsideCodeSpans(line, fn)))

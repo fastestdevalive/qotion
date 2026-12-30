@@ -61,6 +61,20 @@ describe("findRemoteImages", () => {
     expect(findRemoteImages(md)).toEqual(["https://h.example/next.png"]);
   });
 
+  it.each([
+    ["a sibling item", "- a\n\t- b\n\t- "],
+    ["parent text after a nested item", "- a\n\t- b\n\tmore "],
+    ["parent text after two levels", "- a\n\t- b\n\t\t- c\n\n    "],
+    ["a sibling after two markers on one line", "10. - b\n    - "],
+  ])("imports images in %s", (_label, prefix) => {
+    expect(findRemoteImages(`${prefix}![](https://h.example/image.png)`)).toEqual(["https://h.example/image.png"]);
+  });
+
+  it("still skips indented code after returning to a parent list item", () => {
+    const md = "- a\n\t- b\n\tmore\n\n      ![](https://h.example/code.png)\n    ![](https://h.example/real.png)";
+    expect(findRemoteImages(md)).toEqual(["https://h.example/real.png"]);
+  });
+
   it.each(["10. example\n\n        ~~~md", "10.     ~~~md"])("ends indented code at the item's content column after %j", (start) => {
     const md = `${start}\n        ![code](https://h.example/code.png)\n\n    ![next](https://h.example/next.png)`;
     expect(findRemoteImages(md)).toEqual(["https://h.example/next.png"]);
