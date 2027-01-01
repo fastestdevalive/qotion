@@ -32,11 +32,57 @@ describe("findRemoteImages", () => {
   it.each([
     ["an inline code span", "Use `![x](https://h.example/c.png)` or ``![y](https://h.example/c.png)`` here"],
     ["an indented code block", "Example:\n\n    ![x](https://h.example/c.png)\n\tmore ![y](https://h.example/c.png)"],
+    ["a literal list fence in indented code", "    - ```md\n    ![x](https://h.example/c.png)"],
     ["a fence inside a blockquote", "> ```\n> ![x](https://h.example/c.png)\n> ```"],
+    ["a fence starting a list item", "- ```md\n  ![x](https://h.example/c.png)\n  ```"],
+    ["a list fence with Windows line endings", "- ```md\r\n  ![x](https://h.example/c.png)\r\n  ```\r"],
+    ["a list nested on the same line", "- 10. ~~~md\n      ![x](https://h.example/c.png)\n      ~~~"],
+    ["a quotation inside a list item", "- > ~~~md\n  > ![x](https://h.example/c.png)\n  > ~~~"],
+    ["nested items at a quoted tab stop", "> > - -\t~~~md\n> >     ![x](https://h.example/c.png)\n> >     ~~~"],
+    ["a quoted ordered list's fence", "> 1. ~~~md\n>    ![x](https://h.example/c.png)\n>    ~~~"],
+    ["a deeply indented fence inside an item", "- ~~~md\n      ~~~\n  ![x](https://h.example/c.png)\n  ~~~"],
+    ["an item with a tab after the marker", "-\t~~~md\n\t\t~~~\n\t![x](https://h.example/c.png)\n\t~~~"],
+    ["a quoted item with a tab stop", "> -\t~~~md\n>       ~~~\n>   ![x](https://h.example/c.png)\n>   ~~~"],
+    ["a fence ending with the list", "10. ~~~md\n    ![x](https://h.example/c.png)"],
+    ["an indented example after a marker", "-     ~~~md\n      ![x](https://h.example/c.png)"],
     ["a four-backtick fence holding three", "````md\n```\n![x](https://h.example/c.png)\n```\n![y](https://h.example/c.png)\n````"],
     ["a backtick fence holding a tilde one", "```\n~~~\n![x](https://h.example/c.png)\n~~~\n![y](https://h.example/c.png)\n```"],
   ])("skips images in %s", (_label, md) => {
     expect(findRemoteImages(`${md}\n\n![after](https://h.example/after.png)`)).toEqual(["https://h.example/after.png"]);
+  });
+
+  it("resumes imports at the next list item even without a closing fence", () => {
+    const md = "- ```md\n  ![code](https://h.example/code.png)\n- ![next](https://h.example/next.png)";
+    expect(findRemoteImages(md)).toEqual(["https://h.example/next.png"]);
+  });
+
+  it("uses the inner content column when a nested list ends at a sibling", () => {
+    const md = "1. - ~~~md\n     ![code](https://h.example/code.png)\n   - ![next](https://h.example/next.png)";
+    expect(findRemoteImages(md)).toEqual(["https://h.example/next.png"]);
+  });
+
+  it.each([
+    ["a sibling item", "- a\n\t- b\n\t- "],
+    ["parent text after a nested item", "- a\n\t- b\n\tmore "],
+    ["parent text after two levels", "- a\n\t- b\n\t\t- c\n\n    "],
+    ["a sibling after two markers on one line", "10. - b\n    - "],
+  ])("imports images in %s", (_label, prefix) => {
+    expect(findRemoteImages(`${prefix}![](https://h.example/image.png)`)).toEqual(["https://h.example/image.png"]);
+  });
+
+  it("still skips indented code after returning to a parent list item", () => {
+    const md = "- a\n\t- b\n\tmore\n\n      ![](https://h.example/code.png)\n    ![](https://h.example/real.png)";
+    expect(findRemoteImages(md)).toEqual(["https://h.example/real.png"]);
+  });
+
+  it.each(["10. example\n\n        ~~~md", "10.     ~~~md"])("ends indented code at the item's content column after %j", (start) => {
+    const md = `${start}\n        ![code](https://h.example/code.png)\n\n    ![next](https://h.example/next.png)`;
+    expect(findRemoteImages(md)).toEqual(["https://h.example/next.png"]);
+  });
+
+  it("accepts up to three extra spaces before a list item's closing fence", () => {
+    const md = "10. ~~~md\n    ![code](https://h.example/code.png)\n       ~~~\n    ![next](https://h.example/next.png)";
+    expect(findRemoteImages(md)).toEqual(["https://h.example/next.png"]);
   });
 
   it("still finds images in list items, their continuations and Notion's tab-indented children", () => {
@@ -66,6 +112,15 @@ describe("findRemoteImages", () => {
 });
 
 describe("importRemoteImages", () => {
+  it.each(["\n", "\r\n"])("preserves a list item's fenced example and imports the following attachment with %j endings", async (eol) => {
+    const storeRemoteFile = vi.fn(async () => FILE);
+    const example = ["1. ```md", '   <file source="https://h.example/example.txt"/>', "   ```", "", ""].join(eol);
+    const markdown = `${example}<file source="https://h.example/real.txt">Notes</file>`;
+    const out = await importRemoteImages(envWith({ storeRemoteFile }), ctx, { pageId: PAGE, markdown, budget: imageBudget() });
+    expect(storeRemoteFile).toHaveBeenCalledExactlyOnceWith(ctx, PAGE, "https://h.example/real.txt", "Notes");
+    expect(out.markdown).toBe(`${example}<file source="${FILE}">Notes</file>`);
+  });
+
   it("points stored images at their files and keeps the rest as they were, with a warning", async () => {
     const storeRemoteImage = vi.fn(async (_ctx: ServiceCtx, _id: PageId, url: string) => {
       if (url.includes("bad")) throw new AppError("FILE_TYPE_MISMATCH", "the URL is not an image");
