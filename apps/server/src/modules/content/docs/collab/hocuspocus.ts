@@ -10,6 +10,7 @@ import { flushDocuments } from "./flush.ts";
 import { createHooks } from "./hooks.ts";
 import { createStop } from "./lifecycle.ts";
 import { MAX_PAYLOAD_BYTES } from "./limits.ts";
+import { createLockGate, type LockGate } from "./lock-gate.ts";
 import type { Registry } from "./registry.ts";
 import { createRegistry } from "./registry.ts";
 import { revalidateOnce, startRevalidation, type Scheduler } from "./revalidate.ts";
@@ -28,6 +29,7 @@ export type Collab = {
   recheckPageConnections(pageIds: readonly PageId[]): Promise<void>;
   /** Stores the pending in-memory edits of these pages. */
   flushDocs(pageIds: readonly PageId[]): Promise<void>;
+  whileFrozen: LockGate["whileFrozen"];
   stop(): Promise<void>;
 };
 
@@ -59,7 +61,8 @@ export function createCollab(deps: CollabDeps, options: CollabOptions = {}): Col
       }
     },
   });
-  const hocuspocus = new Hocuspocus<CollabContext>({
+  const lockGate = createLockGate({ hocuspocus: () => hocuspocus, registry, store });
+  const hocuspocus: Hocuspocus<CollabContext> = new Hocuspocus<CollabContext>({
     name: "collab",
     quiet: true,
     debounce: 2_000,
@@ -68,7 +71,7 @@ export function createCollab(deps: CollabDeps, options: CollabOptions = {}): Col
     authenticationTimeout: 10_000,
     maxUnauthenticatedQueueSize: MAX_PAYLOAD_BYTES,
     maxPendingDocuments: 25,
-    ...createHooks({ registry, authorize: createAuthorize({ ...deps, registry }), store, tracker }),
+    ...createHooks({ registry, authorize: createAuthorize({ ...deps, registry, locks: lockGate }), store, tracker }),
   });
   const revalidator = startRevalidation(
     () => revalidateOnce({ ...enforce, auth: deps.auth }),
@@ -99,6 +102,7 @@ export function createCollab(deps: CollabDeps, options: CollabOptions = {}): Col
     },
     recheckPageConnections: (pageIds) => recheckEntries(enforce, registry.entriesOfPages(new Set(pageIds))),
     flushDocs: (pageIds) => flushDocuments(hocuspocus, pageIds),
+    whileFrozen: lockGate.whileFrozen,
     stop,
   };
 }

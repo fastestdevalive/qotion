@@ -15,9 +15,11 @@ import { newId, systemClock } from "../ids.ts";
 import { createBlobStore } from "../infra/blob/index.ts";
 import type { Auth } from "../infra/auth/port.ts";
 import type { Bus } from "../infra/bus/port.ts";
+import { forgetJobErrors } from "../infra/jobs/pgboss.ts";
 import type { Jobs } from "../infra/jobs/port.ts";
 import {
   type BodyDerivedHandler,
+  type LockCommentsPort,
   collectionsPlugin,
   createBlockMoveService,
   createCollab,
@@ -33,6 +35,7 @@ import {
   createPageOpSupport,
   createPagesPort,
   createPageService,
+  createPageLockService,
   createPageTemplateService,
   createPropertyService,
   createPurgeTrashHandler,
@@ -51,6 +54,7 @@ import {
   exportRoutes,
   favoritesRoutes,
   MAX_PAYLOAD_BYTES,
+  pageLocksRoutes,
   pagesRoutes,
   pageTemplatesRoutes,
   propertiesPlugin,
@@ -81,6 +85,7 @@ export type ContentInput = {
   workspaceHooks: Pick<WorkspaceHooks, "onAccessChanged" | "onTeamDeleting" | "onTeamDeleted">;
   /** Runs inside the derive transaction after each body derive (comment mentions in the body). */
   onBodyDerived?: BodyDerivedHandler;
+  lockComments: LockCommentsPort;
 };
 
 const now = (): Date => systemClock.now();
@@ -146,7 +151,7 @@ export function composeContent(input: ContentInput) {
       pageMarkdown: createPageMarkdown({ db, pages }),
       pageFacts: pageOps.pageFacts,
     },
-    registerRoutes: mountContent({ app, access, pages, pageTemplates, blocks: createBlockMoveService({ write, db, hocuspocus: collab.hocuspocus, access, pagesPort }), favorites, files, exports, search, collab, ws, collections, properties, rows, views }, env),
+    registerRoutes: mountContent({ app, access, pages, pageLocks: createPageLockService({ write, db, access, pagesPort, now, newId, hooks: pagesHooks, collab, deriveHooks, files, comments: input.lockComments, forgetJobErrors }), pageTemplates, blocks: createBlockMoveService({ write, db, hocuspocus: collab.hocuspocus, access, pagesPort }), favorites, files, exports, search, collab, ws, collections, properties, rows, views }, env),
     registerJobs: contentJobs({ app, env, db, jobs, bus, write, files, pages, deriveHooks, blob, pagesHooks, collections, views }),
     /** Held for the MCP and importer turns; no HTTP route uses it. `flushedDocs` verifies comment anchors. */
     docWriter, flushedDocs: createFlushedDocReader({ db, hocuspocus: collab.hocuspocus }),
@@ -157,6 +162,7 @@ type Mount = {
   app: FastifyInstance;
   access: WorkspaceAccess;
   pages: ReturnType<typeof createPageService>;
+  pageLocks: ReturnType<typeof createPageLockService>;
   pageTemplates: ReturnType<typeof createPageTemplateService>;
   blocks: ReturnType<typeof createBlockMoveService>;
   favorites: ReturnType<typeof createFavoritesService>;
@@ -177,6 +183,7 @@ function mountContent(m: Mount, env: Env): () => Promise<void> {
     // One WebSocket server for the whole app; `/ws` and `/collab` both attach to it.
     await app.register(fastifyWebsocket, { options: { maxPayload: MAX_PAYLOAD_BYTES } });
     await app.register(pagesRoutes, { pages: m.pages, access, blocks: m.blocks });
+    await app.register(pageLocksRoutes, { locks: m.pageLocks, access });
     await app.register(pageTemplatesRoutes, { pageTemplates: m.pageTemplates, access });
     await app.register(favoritesRoutes, { favorites: m.favorites, access });
     await app.register(filesRoutes, { files: m.files, access, filesMaxBytes: env.filesMaxBytes });

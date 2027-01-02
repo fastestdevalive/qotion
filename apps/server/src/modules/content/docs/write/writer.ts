@@ -7,7 +7,8 @@ import { withNestedSlot } from "../../../../db/nested-slot.ts";
 import { withWrite, type WriteDeps } from "../../../../db/withWrite.ts";
 import { AppError } from "../../../../errors.ts";
 import { op, type Op, type WorkspaceAccess } from "../../../workspaces/index.ts";
-import { pageAccessFacts, type PagesPort } from "../../pages/access.ts";
+import { pageAccessFacts, pageLocked, type PageFacts, type PagesPort } from "../../pages/access.ts";
+import { holdUnlocked } from "../../pages/repo.ts";
 import { blocksToYDoc } from "../blocks/convert.ts";
 import type { CollabContext } from "../collab/types.ts";
 import { isBlankGroup } from "./blank-group.ts";
@@ -119,12 +120,21 @@ function isBlankDoc(doc: Y.Doc): boolean {
 }
 
 async function bodyHasDatabase(deps: DocWriterDeps, input: PlaceDatabaseBlockInput): Promise<boolean> {
+  if ((await deps.pagesPort.getFacts(input.pageId))?.locked === true) throw pageLocked();
   const conn = await deps.hocuspocus.openDirectConnection(input.pageId, { kind: "server-writer" });
   try {
     return conn.document !== null && hasDatabaseBlock(conn.document, input.databaseId);
   } finally {
     await conn.disconnect();
   }
+}
+
+async function writablePage(deps: DocWriterDeps, ctx: ServiceCtx, pageId: PageId): Promise<PageFacts> {
+  const page = await deps.pagesPort.getFacts(pageId);
+  if (page === null || page.workspaceId !== ctx.workspaceId) throw new AppError("NOT_FOUND");
+  if (page.trashedAt !== null) throw new AppError("PAGE_TRASHED");
+  if (page.locked) throw pageLocked();
+  return page;
 }
 
 /** The check first spares a transaction; `insertDatabaseBlock` checks again, for a racing restore. */
@@ -153,12 +163,7 @@ export function createDocWriter(deps: DocWriterDeps): DocWriter {
   };
 
   const writeBody: WriteBody = async (ctx, input) => {
-    const facts = async () => {
-      const page = await deps.pagesPort.getFacts(input.pageId);
-      if (page === null || page.workspaceId !== ctx.workspaceId) throw new AppError("NOT_FOUND");
-      if (page.trashedAt !== null) throw new AppError("PAGE_TRASHED");
-      return page;
-    };
+    const facts = () => writablePage(deps, ctx, input.pageId);
     await facts();
 
     // The body is written inside the activity transaction, before its row exists: a failed write rolls the
@@ -166,7 +171,8 @@ export function createDocWriter(deps: DocWriterDeps): DocWriter {
     // The document is loaded and saved on a second connection while this transaction holds one.
     const write = () => withWrite(deps.write, ctx, {
       intent: { verb: "page.body_written", targetType: "page", targetId: input.pageId },
-      run: async () => {
+      run: async (_tx, s) => {
+        await holdUnlocked(s, [input.pageId]);
         // Re-read right before writing: the page may have been trashed or deleted since the first check.
         const page = await facts();
         const conn = await deps.hocuspocus.openDirectConnection(input.pageId, { kind: "server-writer" });

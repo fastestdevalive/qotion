@@ -31,7 +31,8 @@ export const createFileDoc = routeSchema({
   summary: "Declare a file to upload to a page",
   description:
     "Creates a pending file on a page the caller may edit and returns where to PUT the bytes. " +
-    "The declared mime is advisory: the bytes are sniffed when the upload is completed. Needs page.update.",
+    "The declared mime is advisory: the bytes are sniffed when the upload is completed. Needs page.update. " +
+    "A page locked with a password takes a cover only.",
   tags: ["files"],
   auth: "session",
   params: WorkspaceParams,
@@ -42,7 +43,7 @@ export const createFileDoc = routeSchema({
     description: "The pending file and its upload instruction",
     example: { file: { ...FILE, status: "pending" }, upload: UPLOAD },
   },
-  errors: ["NOT_FOUND", "FORBIDDEN", "PAGE_TRASHED", "FILE_TOO_LARGE"],
+  errors: ["NOT_FOUND", "FORBIDDEN", "PAGE_TRASHED", "PAGE_LOCKED", "FILE_TOO_LARGE"],
 });
 
 export const uploadFileContentDoc = routeSchema({

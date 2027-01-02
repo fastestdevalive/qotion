@@ -115,6 +115,7 @@ export interface McpServices {
     properties: Record<PropertyId, PropertyValue>;
     icon: string | null;
     cover: PageCover | null;
+    locked?: true;
     trashedAt?: string; // set only for a page in Trash; a trashed row has empty `properties`
     rowMeta?: RowMeta; // set only for a live database row
     related?: RelatedTitles;

@@ -1,5 +1,6 @@
-export { createPagesPort, pageAccessFacts } from "./pages/access.ts";
+export { createPagesPort, pageAccessFacts, pageLocked } from "./pages/access.ts";
 export type { PageFacts, PageParentType, PagesPort } from "./pages/access.ts";
+export { holdUnlocked } from "./pages/repo.ts";
 export { locate, type Located } from "./locate/public.ts";
 export { createExternalRefsPort } from "./external-refs/port.ts";
 export type { ExternalRef, ExternalRefsPort, RefTarget } from "./external-refs/port.ts";
@@ -34,6 +35,15 @@ export {
   type PageTemplateServiceDeps,
   type PageTemplatesRoutesOptions,
 } from "./page-templates/public.ts";
+
+export {
+  createPageLockService,
+  pageLocksRoutes,
+  type LockCommentsPort,
+  type PageLockService,
+  type PageLockServiceDeps,
+  type PageLocksRoutesOptions,
+} from "./page-locks/public.ts";
 
 // Favorites.
 export {

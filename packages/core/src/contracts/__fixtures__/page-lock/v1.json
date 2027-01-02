@@ -1,0 +1,22 @@
+[
+  {
+    "v": 1,
+    "key": {
+      "v": 1,
+      "keyId": "8d67782f-be45-4092-8c40-e5ff34d1a56b",
+      "kdf": {
+        "name": "PBKDF2-SHA-256",
+        "iterations": 600000,
+        "salt": "As9P/18or+JkCRgUzwbraQ=="
+      },
+      "cipher": "AES-256-GCM",
+      "nonce": "QKyy5I6YPgzNHlMm",
+      "wrappedKey": "vctvm6oDOYyDycTOf7g8ff5OStbzqcuOGZtnktLw6pKIyzRdEqptHIfs0VI/F6pQ"
+    },
+    "body": {
+      "schemaVersion": 5,
+      "nonce": "NU+yYX5szrL1iUY8",
+      "ciphertext": "G5SCDL+D4v5JcMGJoD5OXx8HjID/Sf10MWqfpq/LQOPpqHUQ"
+    }
+  }
+]

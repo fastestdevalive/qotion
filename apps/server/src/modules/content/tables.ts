@@ -7,6 +7,7 @@ export { pages } from "./pages/tables.ts";
 export { favorites } from "./favorites/tables.ts";
 export { blocks, pageDocs } from "./docs/tables.ts";
 export { pageEditors } from "./docs/editors/tables.ts";
+export { pageLocks } from "./page-locks/tables.ts";
 export { collectionProperties, collections, pageEmbeds, views } from "./schema/tables.ts";
 
 // Importer bookkeeping: maps an external id (Notion) to our id. No activity, no events, not exposed by any API.

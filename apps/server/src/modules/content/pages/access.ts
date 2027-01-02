@@ -2,6 +2,8 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { PageId, TeamId, WorkspaceId, type TeamRole, type TeamVisibility } from "@tn/core/contracts";
 import type { AccessFacts } from "@tn/core/domain";
+import type { WriteTx } from "../../../db/tx.ts";
+import { AppError } from "../../../errors.ts";
 import { pages } from "./tables.ts";
 
 export type PageParentType = "team" | "page" | "collection";
@@ -14,6 +16,8 @@ export type PageFacts = {
   parentType: PageParentType;
   parentPageId: PageId | null;
   trashedAt: Date | null;
+  /** The body is encrypted with a password: nothing on the server may read or write it */
+  locked: boolean;
   version: number;
 };
 
@@ -23,7 +27,12 @@ export type PagesPort = {
   getFactsMany(pageIds: readonly PageId[]): Promise<Map<PageId, PageFacts>>;
   /** The subset of `pageIds` that exist in `workspaceId`. */
   existing(workspaceId: WorkspaceId, pageIds: readonly PageId[]): Promise<Set<PageId>>;
+  /** For readable content added to a page: refuses a locked one, and a lock waits until `tx` ends */
+  holdUnlocked(tx: WriteTx, at: { workspaceId: WorkspaceId; pageId: PageId }): Promise<void>;
 };
+
+/** The message reaches agents, which have to tell a locked page from a broken one */
+export const pageLocked = (): AppError => new AppError("PAGE_LOCKED", "The page is locked with a password: its body can only be read and edited in the app");
 
 export type PagesPortDb = { orm: NodePgDatabase };
 
@@ -34,6 +43,7 @@ const factColumns = {
   parentType: pages.parentType,
   parentPageId: pages.parentPageId,
   trashedAt: pages.trashedAt,
+  locked: pages.locked,
   version: pages.version,
 };
 
@@ -51,6 +61,7 @@ function toFacts(row: {
   parentType: string;
   parentPageId: string | null;
   trashedAt: Date | null;
+  locked: boolean;
   version: number;
 }): PageFacts {
   return {
@@ -60,6 +71,7 @@ function toFacts(row: {
     parentType: parseParentType(row.parentType),
     parentPageId: row.parentPageId === null ? null : PageId.parse(row.parentPageId),
     trashedAt: row.trashedAt,
+    locked: row.locked,
     version: row.version,
   };
 }
@@ -87,6 +99,14 @@ export function createPagesPort(db: PagesPortDb): PagesPort {
         .from(pages)
         .where(and(eq(pages.workspaceId, workspaceId), inArray(pages.id, [...pageIds])));
       return new Set(rows.map((row) => PageId.parse(row.id)));
+    },
+    async holdUnlocked(tx, { workspaceId, pageId }) {
+      const [row] = await tx.orm
+        .select({ locked: pages.locked })
+        .from(pages)
+        .where(and(eq(pages.workspaceId, workspaceId), eq(pages.id, pageId)))
+        .for("share");
+      if (row?.locked === true) throw pageLocked();
     },
   };
 }

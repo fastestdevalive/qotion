@@ -6,7 +6,7 @@ import { createFileOp } from "./create-file.ts";
 import type { FilesServiceDeps } from "./deps.ts";
 import { createFileFacts } from "./facts.ts";
 import type { FileDownload } from "./meta.ts";
-import { setPageRefs, type SetPageRefsInput } from "./page-refs.ts";
+import { dropUnshownFiles, setPageRefs, type SetPageRefsInput } from "./page-refs.ts";
 import { putContentOp, type PutContentInput } from "./put-content.ts";
 import { createPutGate } from "./put-limits.ts";
 import { getMetaOp, openContentOp, readContentOp, readThumbOp, type OpenedFile, type ReadInput } from "./read-file.ts";
@@ -30,9 +30,11 @@ export type FilesService = {
    * a service-wide `assertEveryMethodIsOp` must set it aside first.
    */
   setPageRefs(tx: WriteTx, input: SetPageRefsInput): Promise<void>;
+  /** Server-internal too: inside the transaction that locks the page */
+  dropUnshownFiles(tx: WriteTx, input: Pick<SetPageRefsInput, "workspaceId" | "pageId">): Promise<void>;
 };
 
-/** Every member except `setPageRefs` is an `op` (`create`, `complete`, `getMeta`, `openContent`) or an `opAnySession` (the rest). */
+/** Every member except `setPageRefs` and `dropUnshownFiles` is an `op` (`create`, `complete`, `getMeta`, `openContent`) or an `opAnySession` (the rest). */
 export function createFilesService(deps: FilesServiceDeps): FilesService {
   const facts = createFileFacts(deps);
   return {
@@ -44,5 +46,6 @@ export function createFilesService(deps: FilesServiceDeps): FilesService {
     read: readContentOp(deps),
     readThumb: readThumbOp(deps),
     setPageRefs: (tx, input) => setPageRefs(tx, input, deps.now()),
+    dropUnshownFiles: (tx, input) => dropUnshownFiles(tx, input, deps.now()),
   };
 }

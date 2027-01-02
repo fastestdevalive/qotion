@@ -23,7 +23,7 @@ import { OP, op, type Op } from "../../workspaces/index.ts";
 import { duplicatePageTree } from "../pages/duplicate.ts";
 import { createOpSupport, userActor, userOnly, type OpSupport } from "../pages/op-support.ts";
 import { positionAfter } from "../pages/position.ts";
-import { getPage, getPageLocked, hasCollectionRow, insertPage, listChildrenPositions, lockTree } from "../pages/repo.ts";
+import { getPage, getPageLocked, hasCollectionRow, holdUnlocked, insertPage, listChildrenPositions, lockTree } from "../pages/repo.ts";
 import { resolveDestination } from "../pages/tree-rules.ts";
 import { loadCollectionSchema } from "../schema/read.ts";
 import type { CollectionServiceDeps } from "./deps.ts";
@@ -45,8 +45,10 @@ export type DuplicateCollectionInput = { collectionId: CollectionId; forBlock?: 
 export type PatchCollectionInput = { collectionId: CollectionId; description?: string; descriptionHidden?: boolean };
 export type CollectionSchemaSummary = { properties: PropertyDef[]; version: number };
 
-async function resolveCreateDestination(s: Scoped, parent: CreateCollectionBody["parent"]) {
+async function resolveCreateDestination(s: Scoped, { parent, inline }: CreateCollectionBody) {
   if (parent.type === "page") {
+    // Its block could not be put in a locked body, and the server would then take the database for deleted
+    if (inline) await holdUnlocked(s, [parent.pageId]);
     const parentRow = await getPage(s, parent.pageId);
     if (parentRow === null) throw new AppError("NOT_FOUND");
     const siblings = await listChildrenPositions(s, { teamId: parentRow.teamId, parentPageId: parentRow.id });
@@ -76,7 +78,7 @@ async function insertNewCollection(o: {
 }): Promise<{ result: CollectionBundle; teamId: ReturnType<typeof toCollectionWire>["teamId"]; event: ReturnType<typeof storedPageCreated>; collectionId: CollectionId }> {
   const { ctx, deps, s, input } = o;
   await lockTree(s);
-  const { dest, siblings } = await resolveCreateDestination(s, input.parent);
+  const { dest, siblings } = await resolveCreateDestination(s, input);
   const collectionId = CollectionId.parse(deps.newId());
   const actorUserId = userActor(ctx).userId;
   const page = await insertPage(s, {

@@ -1,6 +1,7 @@
-import { ComponentsContext, useComponentsContext, useDictionary, type ComponentProps } from "@blocknote/react";
+import { ComponentsContext, useBlockNoteEditor, useComponentsContext, useDictionary, type ComponentProps } from "@blocknote/react";
 import { useMemo } from "react";
 import type { ReactElement, ReactNode } from "react";
+import { editorSchema } from "../../schema.ts";
 
 export interface UploadOnlyProps {
   /** The type of the block the file panel inside is for. */
@@ -9,7 +10,8 @@ export interface UploadOnlyProps {
 }
 
 /** For video and audio, takes the "Embed" tab out of the file panel inside: only uploaded files play. */
-export function UploadOnly({ type, children }: UploadOnlyProps): ReactElement {
+export function UploadOnly({ type, children }: UploadOnlyProps): ReactElement | null {
+  const { uploadFile } = useBlockNoteEditor(editorSchema);
   const Components = useComponentsContext();
   const { title } = useDictionary().file_panel.upload;
   const value = useMemo(() => {
@@ -20,5 +22,6 @@ export function UploadOnly({ type, children }: UploadOnlyProps): ReactElement {
     );
     return { ...Components, FilePanel: { ...FilePanel, Root } };
   }, [Components, type, title]);
+  if (uploadFile === undefined && (type === "video" || type === "audio")) return null;
   return <ComponentsContext.Provider value={value}>{children}</ComponentsContext.Provider>;
 }

@@ -8,7 +8,7 @@ import { turnIntoItems } from "../../blockMenuParts.tsx";
 import { editorSchema } from "../../schema.ts";
 import { buildSlashMenuItems, createDatabaseSlashHost } from "./SlashMenu.tsx";
 import { databaseSlashItems, type DatabaseSlashHost } from "./slash.ts";
-import { BLOCK_LABELS, itemKey, shouldOpenSlashMenu } from "./slashItems.ts";
+import { BLOCK_LABELS, itemKey, shouldOpenSlashMenu, withoutUploads } from "./slashItems.ts";
 
 setupDom();
 
@@ -259,6 +259,11 @@ describe("slash menu rules", () => {
     items.find((i) => i.title === "Mention a person")?.onItemClick();
     expect(openMenu).toHaveBeenCalledWith("@");
     expect(filterSuggestionItems(items, "database inline").map((i) => i.title)).toEqual(["Database – inline"]);
+  });
+
+  it("offers only the media blocks that take a link when nothing can be uploaded", () => {
+    const keys = withoutUploads(getDefaultReactSlashMenuItems(BlockNoteEditor.create({ schema: editorSchema }))).map(itemKey);
+    expect(keys.filter((key) => ["image", "video", "audio", "file"].includes(key)).sort()).toEqual(["file", "image"]);
   });
 
   it("names block types alike in the toolbar, the slash menu and Turn into", () => {

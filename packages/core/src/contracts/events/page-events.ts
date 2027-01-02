@@ -34,6 +34,7 @@ export const PAGE_EVENT_FIELDS = {
       fullWidth: z.boolean().optional(),
       smallText: z.boolean().optional(),
       cover: PageCoverRead.optional(),
+      locked: z.boolean().optional(),
     }),
   },
   "page.moved": {

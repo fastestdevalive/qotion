@@ -16,7 +16,7 @@ async function storedCover(deps: McpServiceDeps, ctx: ServiceCtx, input: { pageI
   const { cover } = input;
   if (cover?.kind !== "link" || deps.remoteImages === undefined) return { cover, warnings: [] };
   try {
-    const { fileId } = await deps.remoteImages.store({ ...ctx, clientMutationId: deps.newId() }, { originPageId: input.pageId, url: cover.url });
+    const { fileId } = await deps.remoteImages.store({ ...ctx, clientMutationId: deps.newId() }, { originPageId: input.pageId, url: cover.url, cover: true });
     return { cover: { v: 1, kind: "file", fileId, ...(cover.positionY === undefined ? {} : { positionY: cover.positionY }) }, warnings: [] };
   } catch (err) {
     if (!(err instanceof AppError) || err.code === "FORBIDDEN" || err.code === "NOT_FOUND") throw err;

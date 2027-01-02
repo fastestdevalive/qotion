@@ -60,6 +60,8 @@ export const FetchOutput = z
     views: z.array(McpViewEntry).optional().meta({ description: "Each view's full settings, in the shape create_view and update_view accept" }),
     in_trash: z.boolean().optional().meta({ description: "True when the object is in Trash; it can be restored" }),
     trash_notice: z.literal("This page is in Trash.").optional(),
+    locked: z.boolean().optional().meta({ description: "True when the body is encrypted with a password: it comes without markdown and cannot be edited" }),
+    lock_notice: z.string().optional(),
     notice: Notice,
   })
   .meta({ id: "McpFetchOutput", description: "The fetched object: Markdown for pages, schema and views for databases" });

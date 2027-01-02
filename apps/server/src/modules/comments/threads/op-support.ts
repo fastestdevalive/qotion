@@ -12,11 +12,11 @@ import {
 import { can, type AccessFacts, type Action, type Actor } from "@tn/core/domain";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { ServiceCtx } from "../../../db/ctx.ts";
-import { scopedRead, type Scoped, type ScopedRead } from "../../../db/scoped.ts";
+import { scoped, scopedRead, type Scoped, type ScopedRead } from "../../../db/scoped.ts";
 import type { WriteTx } from "../../../db/tx.ts";
 import { withWrite, type ActivityInput, type ActivityRow, type WriteDeps, type WriteIntent } from "../../../db/withWrite.ts";
 import { AppError } from "../../../errors.ts";
-import { createPagesPort, type FlushedDocReader, type PagesPort } from "../../content/index.ts";
+import { createPagesPort, holdUnlocked, pageLocked, type FlushedDocReader, type PagesPort } from "../../content/index.ts";
 import type { WorkspaceAccess } from "../../workspaces/index.ts";
 import { mentionUserIds } from "../mentions/extract.ts";
 import type { MentionHooks } from "../mentions/hooks.ts";
@@ -154,14 +154,14 @@ async function loadPageAccess(
   deps: CommentsServiceDeps,
   ctx: ServiceCtx,
   pageId: PageId,
-): Promise<{ facts: AccessFacts; trashed: boolean }> {
+): Promise<{ facts: AccessFacts; trashed: boolean; locked: boolean }> {
   const actor = userActor(ctx);
   const page = await deps.pages.getFacts(pageId);
   if (page === null || page.workspaceId !== ctx.workspaceId) throw new AppError("NOT_FOUND");
   const facts = await deps.workspaces.accessFacts({ userId: actor.userId, workspaceId: ctx.workspaceId }, page.teamId);
   if (facts.membership === null || facts.team === undefined) throw new AppError("NOT_FOUND");
   if (!can({ kind: "user", userId: actor.userId }, "page.read", facts)) throw new AppError("NOT_FOUND");
-  return { facts, trashed: page.trashedAt !== null };
+  return { facts, trashed: page.trashedAt !== null, locked: page.locked };
 }
 
 export function createCommentSupport(deps: CommentsServiceDeps) {
@@ -171,10 +171,11 @@ export function createCommentSupport(deps: CommentsServiceDeps) {
   const readPageFacts = async (ctx: ServiceCtx, pageId: PageId): Promise<AccessFacts> =>
     (await loadPageAccess(deps, ctx, pageId)).facts;
 
-  /** For writes: readable first (else NOT_FOUND), then live (else PAGE_TRASHED). */
+  /** For writes: readable first (else NOT_FOUND), then live (else PAGE_TRASHED) and not locked */
   const pageFacts = async (ctx: ServiceCtx, pageId: PageId): Promise<AccessFacts> => {
-    const { facts, trashed } = await loadPageAccess(deps, ctx, pageId);
+    const { facts, trashed, locked } = await loadPageAccess(deps, ctx, pageId);
     if (trashed) throw new AppError("PAGE_TRASHED");
+    if (locked) throw pageLocked();
     return facts;
   };
 
@@ -183,6 +184,8 @@ export function createCommentSupport(deps: CommentsServiceDeps) {
     const page = await createPagesPort({ orm: tx.orm }).getFacts(pageId);
     if (page === null || page.workspaceId !== ctx.workspaceId) throw new AppError("NOT_FOUND");
     if (page.trashedAt !== null) throw new AppError("PAGE_TRASHED");
+    // A comment quotes the text it is on
+    await holdUnlocked(scoped(tx, ctx.workspaceId), [pageId]);
   };
 
   const threadFacts = async (ctx: ServiceCtx, threadId: ThreadId, expectedPageId?: PageId): Promise<AccessFacts> => {

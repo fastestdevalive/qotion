@@ -84,8 +84,15 @@ async function fillBlock(editor: BlockNoteEditor, file: File, id: string): Promi
   untracked(editor, () => editor.updateBlock(id, update));
 }
 
-/** Inserts one block per file, in order, from `target` on, and uploads each. Offline, inserts nothing. */
+export const NO_FILES_MESSAGE = "Files can't be added to a locked page";
+
+/** Inserts one block per file, in order, from `target` on, and uploads each. Offline or in a locked page, inserts nothing. */
 export async function insertFiles(editor: BlockNoteEditor, files: readonly File[], target: DropTarget): Promise<void> {
+  // Only a locked page has no uploads
+  if (editor.uploadFile === undefined) {
+    toastStore.show({ message: NO_FILES_MESSAGE });
+    return;
+  }
   if (navigator.onLine === false) {
     toastStore.show({ message: OFFLINE_MESSAGE });
     return;
@@ -128,7 +135,7 @@ export function pasteFilesPlugin(editor: BlockNoteEditor): Plugin {
   return new Plugin({
     view(view) {
       const take = (event: Event, files: readonly File[], target: DropTarget | null): void => {
-        if (files.length === 0 || target === null || !view.editable || editor.uploadFile === undefined) return;
+        if (files.length === 0 || target === null || !view.editable) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         void insertFiles(editor, files, target);

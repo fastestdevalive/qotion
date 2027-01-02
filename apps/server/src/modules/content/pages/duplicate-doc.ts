@@ -14,6 +14,7 @@ import {
 import type { Scoped } from "../../../db/scoped.ts";
 import { seedDocState } from "../docs/seed.ts";
 import { pageDocs } from "../docs/tables.ts";
+import { holdUnlocked } from "./repo.ts";
 
 export type InlineDbMap = ReadonlyMap<CollectionId, { collectionId: CollectionId; viewIdMap: ReadonlyMap<ViewId, ViewId> }>;
 export type LinkedViewMap = ReadonlyMap<ViewId, ViewId>;
@@ -71,6 +72,8 @@ export async function clonePageDoc(
     at: Date;
   },
 ): Promise<void> {
+  // The key opens this page's body only, so an encrypted body cannot be copied
+  await holdUnlocked(s, [o.sourcePageId]);
   const [src] = await s.tx.orm
     .select({ ydoc: pageDocs.ydoc, schemaVersion: pageDocs.schemaVersion })
     .from(pageDocs)

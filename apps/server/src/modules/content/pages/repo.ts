@@ -8,7 +8,7 @@ import { teams } from "../../workspaces/tables.ts";
 import { seedDocState } from "../docs/seed.ts";
 import { pageDocs } from "../docs/tables.ts";
 import { collections } from "../schema/tables.ts";
-import { parseParentType, type PageParentType } from "./access.ts";
+import { pageLocked, parseParentType, type PageParentType } from "./access.ts";
 import { pages } from "./tables.ts";
 
 /** A read handle (outside a transaction) or the write handle of the open transaction. */
@@ -33,6 +33,7 @@ export type PageRow = {
   cover: PageCover | null;
   /** A database template: stored as `parent_type = 'template'`, reported as `collection`. */
   isTemplate: boolean;
+  locked: boolean;
   version: number;
   position: string;
   createdBy: UserId;
@@ -60,6 +61,7 @@ const columns = {
   fullWidth: pages.fullWidth,
   smallText: pages.smallText,
   cover: pages.cover,
+  locked: pages.locked,
   version: pages.version,
   position: pages.position,
   createdBy: pages.createdBy,
@@ -88,6 +90,7 @@ export function toRow(r: DbRow): PageRow {
     smallText: r.smallText,
     cover: parsePageCover(r.cover),
     isTemplate: r.parentType === "template",
+    locked: r.locked,
     version: r.version,
     position: r.position,
     createdBy: UserId.parse(r.createdBy),
@@ -115,6 +118,37 @@ export async function getPageLocked(s: Scoped, pageId: PageId): Promise<PageRow 
     .limit(1)
     .for("update");
   return rows[0] === undefined ? null : toRow(rows[0]);
+}
+
+/** For a write that puts body text into these pages or copies it: a lock waits until this transaction ends */
+export async function holdUnlocked(s: Scoped, pageIds: readonly PageId[]): Promise<void> {
+  const rows = await s.tx.orm
+    .select({ locked: pages.locked })
+    .from(pages)
+    .where(and(inWorkspace(s), inArray(pages.id, [...pageIds])))
+    .orderBy(asc(pages.id))
+    .for("share");
+  if (rows.some((row) => row.locked)) throw pageLocked();
+}
+
+/** The page row for a lock change: waits for `holdUnlocked`, and lets rows that only reference the page through */
+export async function getPageForLockChange(s: Scoped, pageId: PageId): Promise<PageRow | null> {
+  const [row] = await s.tx.orm
+    .select(columns)
+    .from(pages)
+    .where(and(inWorkspace(s), eq(pages.id, pageId)))
+    .for("no key update");
+  return row === undefined ? null : toRow(row);
+}
+
+export async function setPageLocked(s: Scoped, pageId: PageId, o: { locked: boolean; updatedBy: string; at: Date }): Promise<PageRow> {
+  const [row] = await s.tx.orm
+    .update(pages)
+    .set({ locked: o.locked, version: bump, updatedBy: o.updatedBy, updatedAt: o.at })
+    .where(and(inWorkspace(s), eq(pages.id, pageId)))
+    .returning(columns);
+  if (row === undefined) throw new Error("setPageLocked: page vanished inside its transaction");
+  return toRow(row);
 }
 
 /** Reads the DB page's `team_id` under `FOR SHARE` (closes row-create-during-move races). */

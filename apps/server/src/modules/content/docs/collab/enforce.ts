@@ -15,7 +15,7 @@ export function applyReadOnly(entry: DocEntry, reason: ReadOnlyReason | null): v
   if (entry.readOnlyReason === reason) return;
   entry.readOnlyReason = reason;
   if (entry.connection === undefined) return;
-  entry.connection.readOnly = reason !== null;
+  entry.connection.readOnly = entry.frozen || reason !== null;
   send(entry, reason === null ? { type: "writable" } : { type: "read-only", reason });
 }
 
@@ -24,8 +24,16 @@ export function applyReadOnly(entry: DocEntry, reason: ReadOnlyReason | null): v
  * read-only. A recheck that ran while the document was loading only stored its decision on the entry.
  */
 export function announceReadOnly(entry: DocEntry): void {
-  if (entry.connection !== undefined) entry.connection.readOnly = entry.readOnlyReason !== null;
+  if (entry.connection !== undefined) entry.connection.readOnly = entry.frozen || entry.readOnlyReason !== null;
   if (entry.readOnlyReason !== null) send(entry, { type: "read-only", reason: entry.readOnlyReason });
+}
+
+/** Thawing tells the client it may write, which makes it send again what was refused meanwhile */
+export function setFrozen(entry: DocEntry, frozen: boolean): void {
+  entry.frozen = frozen;
+  if (entry.connection === undefined) return;
+  entry.connection.readOnly = frozen || entry.readOnlyReason !== null;
+  if (!frozen && entry.readOnlyReason === null) send(entry, { type: "writable" });
 }
 
 /** A WebSocket close code and the short reason the client sees. */
@@ -33,6 +41,7 @@ export type CloseWith = { code: number; reason: string };
 
 export const FORBIDDEN: CloseWith = { code: CLOSE_FORBIDDEN, reason: "forbidden" };
 export const ACCESS_CHANGED: CloseWith = { code: CLOSE_FORBIDDEN, reason: "access-changed" };
+export const PAGE_LOCKED: CloseWith = { code: CLOSE_FORBIDDEN, reason: "page-locked" };
 export const SESSION_ENDED: CloseWith = { code: CLOSE_FORBIDDEN, reason: "session-ended" };
 export const SESSION_INVALID: CloseWith = { code: CLOSE_SESSION_INVALID, reason: "session-invalid" };
 
@@ -65,6 +74,10 @@ export async function recheckEntries(deps: EnforceDeps, entries: readonly DocEnt
     const own = rights.get(rightsKey(entry.userId, entry.pageId)) ?? NO_RIGHTS;
     if (page === undefined || !own.canRead) {
       closeEntry(deps.registry, entry, FORBIDDEN);
+      continue;
+    }
+    if (page.locked) {
+      closeEntry(deps.registry, entry, PAGE_LOCKED);
       continue;
     }
     applyReadOnly(entry, readOnlyReason(page, own, entry.fixed));

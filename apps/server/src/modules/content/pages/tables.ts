@@ -20,6 +20,8 @@ export const pages = pgTable(
     smallText: boolean("small_text").notNull().default(false),
     // PageCover v1 (contracts); read with parsePageCover.
     cover: jsonb("cover"),
+    // Set together with the page's `page_locks` row: the body is encrypted and has no `page_docs` row
+    locked: boolean("locked").notNull().default(false),
     properties: jsonb("properties").notNull().default({}),
     propVersions: jsonb("prop_versions").notNull().default({}),
     version: integer("version").notNull().default(1),

@@ -59,6 +59,12 @@ async function jobResult(entry: RegisteredJob, job: { id: string; data: unknown 
   }
 }
 
+/** pg-boss keeps the error of a failed job for days: a query error lists its values, which can be page text */
+function jobFailure(err: unknown): unknown {
+  const root = err instanceof Error && "query" in err ? err.cause : err;
+  return root instanceof Error && (root !== err || "detail" in root) ? new Error(root.message) : err;
+}
+
 async function startConsumer(boss: PgBoss, name: string, entry: RegisteredJob): Promise<void> {
   const localConcurrency = entry.concurrency;
   if (!entry.burst) {
@@ -111,6 +117,11 @@ function buildSendOptions(
   };
 }
 
+/** Clears what failed jobs about `id` reported: before `jobFailure`, a failed query's text and values were kept there */
+export async function forgetJobErrors(tx: WriteTx, id: string): Promise<void> {
+  await tx.client.query(`UPDATE pgboss.job SET output = NULL WHERE output IS NOT NULL AND data::text LIKE '%' || $1 || '%'`, [id]);
+}
+
 /** pg-boss implementation of the Jobs port (outbox-compatible via WriteTx). */
 export function createPgBossJobs({
   pool,
@@ -148,7 +159,9 @@ export function createPgBossJobs({
           if (!parsed.success) {
             throw new JobPayloadError(spec.name, parsed.error);
           }
-          await spec.handler(parsed.data, meta);
+          await spec.handler(parsed.data, meta).catch((err: unknown) => {
+            throw jobFailure(err);
+          });
         },
       };
       registered.set(spec.name, entry);

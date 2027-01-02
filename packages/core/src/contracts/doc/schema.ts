@@ -2,6 +2,12 @@
 // DOC_SCHEMA_VERSION only when an old reader would misrender them.
 export const DOC_SCHEMA_VERSION = 6;
 
+/** Versions whose upgrade edits the document. The others only added nodes that an older document does not have */
+export const DOC_EDIT_VERSIONS: readonly number[] = [3];
+
+/** Whether a document of this version has to be edited before it may be called one of the newest */
+export const needsDocUpgrade = (version: number): boolean => DOC_EDIT_VERSIONS.some((edit) => edit > version);
+
 /** The schema version that added a node; the ones missing here are in v1. A new block or inline type goes here too. */
 export const DOC_NODE_SINCE: ReadonlyMap<string, number> = new Map([
   ["pageMention", 2],

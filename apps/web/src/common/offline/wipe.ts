@@ -122,7 +122,8 @@ function deleteDbWithTimeout(dbName: string, options: WipeOptions): Promise<bool
   });
 }
 
-async function listUserDocDbNames(userId: UserId, idb: IDBFactory | null): Promise<string[]> {
+/** Names of every page copy of the user that is present; none where the browser cannot list databases. */
+export async function listUserDocDbNames(userId: UserId, idb: IDBFactory | null = defaultIdb()): Promise<string[]> {
   if (idb === null || typeof idb.databases !== "function") return [];
   const prefix = `${userDbName(userId)}:`;
   const all = await idb.databases();
@@ -209,6 +210,12 @@ async function listPageDbNames(userId: UserId, pageIds: readonly string[], idb: 
     pageIds.some((pageId) => name.startsWith(`${userDbName(userId)}:${pageId}:s`)),
   );
   return new Set([...pageIds.flatMap((pageId) => docNames(userId, pageId)), ...newer]);
+}
+
+/** Deletes every copy this browser has of one page body. Its row goes last: a wipe cut short is then found again */
+export async function wipeDoc(userId: UserId, pageId: string, options: WipeOptions = {}): Promise<void> {
+  for (const name of await listPageDbNames(userId, [pageId], options.idb ?? defaultIdb())) await deleteDbWithTimeout(name, options);
+  await (await getUserDb(userId)).delete("docs", pageId);
 }
 
 /** Retries any IndexedDB deletions that were previously blocked (called at boot). */

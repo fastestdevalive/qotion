@@ -39,7 +39,7 @@ describe("loggerOptions", () => {
     });
 
     app.get("/invite/:token", async (req, reply) => {
-      req.log.info({ payload: { token: "tok-nested", password: "pw-secret", NOTION_TOKEN: "ntn-secret" } }, "audit");
+      req.log.info({ payload: { token: "tok-nested", password: "pw-secret", NOTION_TOKEN: "ntn-secret", writeSecret: "lock-secret" } }, "audit");
       reply.header("set-cookie", "session=cookie-secret; HttpOnly");
       return { ok: true };
     });
@@ -66,6 +66,7 @@ describe("loggerOptions", () => {
       "tok-nested",
       "pw-secret",
       "ntn-secret",
+      "lock-secret",
     ]) {
       expect(output).not.toContain(secret);
     }

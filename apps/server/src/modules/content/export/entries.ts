@@ -2,6 +2,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { CollectionId, PageId, ROWS_IDS_MAX, RowId, type FileId, type PropertyDefParsed, type UserId } from "@tn/core/contracts";
 import type { ServiceCtx } from "../../../db/ctx.ts";
 import { scopedRead } from "../../../db/scoped.ts";
+import { AppError } from "../../../errors.ts";
 import { createPageMarkdown, type PortableLinks } from "../docs/export/public.ts";
 import type { PageService } from "../pages/service.ts";
 import type { RowService } from "../rows/service.ts";
@@ -11,6 +12,8 @@ import { createFileShelf, type ExportFilesPort, type FileShelf } from "./files.t
 import { relativeLink, type PlacedPage } from "./layout.ts";
 import { orNull } from "./or-null.ts";
 import type { ZipEntry } from "./zip.ts";
+
+const LOCKED_NOTE = "This page is locked with a password. Its content is encrypted and was left out of the export.";
 
 export type EntriesDeps = {
   db: { orm: NodePgDatabase };
@@ -61,10 +64,16 @@ async function* once(content: string): AsyncGenerator<Uint8Array> {
 
 async function pageMarkdown(source: Source, page: PlacedPage, path: string): Promise<string | null> {
   const { deps, ctx } = source;
-  const body = await orNull(createPageMarkdown(deps)(ctx, page.id, linksFrom(source, path)));
+  const body = await orNull(createPageMarkdown(deps)(ctx, page.id, linksFrom(source, path)).catch(lockedNote));
   if (body === null) return null;
   const title = page.title.replace(/\s+/g, " ").trim() || "Untitled";
   return body.trim() === "" ? `# ${title}\n` : `# ${title}\n\n${body.trim()}\n`;
+}
+
+/** Stands for the body of a page locked with a password, which only its readers' browsers can decrypt */
+function lockedNote(err: unknown): string {
+  if (err instanceof AppError && err.code === "PAGE_LOCKED") return LOCKED_NOTE;
+  throw err;
 }
 
 function linksFrom({ deps, ctx, byId, people, shelf }: Source, path: string): PortableLinks {

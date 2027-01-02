@@ -124,7 +124,7 @@ function buildMatchAndRank(titleOnly: boolean, prefixTok: string | null, substri
   const tsMatch = titleOnly ? titleMatch : sql`(${titleMatch} OR d.body_tsv @@ tsq.q OR p.search_props @@ tsq.q)`;
   const rankSql = sql`
     2.0 * ${titleRankSql}
-    + ts_rank(d.body_tsv, tsq.q)
+    + coalesce(ts_rank(d.body_tsv, tsq.q), 0.0)
     + 0.5 * coalesce(ts_rank(p.search_props, tsq.q), 0.0)
     + 0.2 / (1.0 + greatest(0.0, EXTRACT(EPOCH FROM (now() - greatest(p.updated_at, d.updated_at))) / 86400.0) / 30.0)
   `;
@@ -220,12 +220,12 @@ function buildSearchSql(params: SearchParams, limit: number, offset: number): SQ
         CASE WHEN p.collection_id IS NOT NULL THEN 'row' ELSE 'page' END AS kind,
         d.body_text,
         p.search_props_text,
-        (d.body_tsv @@ tsq.q) AS body_matched,
+        coalesce(d.body_tsv @@ tsq.q, false) AS body_matched,
         coalesce(p.search_props @@ tsq.q, false) AS props_matched,
         greatest(p.updated_at, d.updated_at) AS edited_at,
         (${rankSql}) AS rank
       FROM pages p
-      JOIN page_docs d ON d.workspace_id = p.workspace_id AND d.page_id = p.id
+      LEFT JOIN page_docs d ON d.workspace_id = p.workspace_id AND d.page_id = p.id
       CROSS JOIN tsq
       WHERE ${whereSql}
       ORDER BY ${orderSql}

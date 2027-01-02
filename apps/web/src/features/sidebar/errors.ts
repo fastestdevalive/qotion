@@ -11,6 +11,7 @@ const CODE_TEXT: Readonly<Record<string, string>> = {
   LAST_OWNER: "The last owner cannot leave",
   INVALID_PARENT: "A page can't be moved inside itself",
   PAGE_TRASHED: "That page is in Trash",
+  PAGE_LOCKED: "That page, or one inside it, is locked with a password",
   // The page is where the user wanted it; nothing to say.
   NOT_TRASHED: "",
 };

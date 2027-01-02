@@ -30,6 +30,8 @@ export type IngestFileInput = {
   name: string;
   contentType: string;
   bytes: Uint8Array;
+  /** For the page's cover, which a locked page may have */
+  cover?: boolean;
 };
 
 export type IngestFileResult = {
@@ -83,6 +85,7 @@ async function writeFileTx(tx: Parameters<typeof setPageRefs>[0], p: PersistCont
   activity: { verb: string; targetType: string; targetId: string; teamId: TeamId };
 }> {
   const { deps, ctx, input, validated, fileId, storageKey, now } = p;
+  if (input.cover !== true) await deps.pages.holdUnlocked(tx, { workspaceId: ctx.workspaceId, pageId: input.originPageId });
   await insertFile(tx.orm, {
     id: fileId,
     workspaceId: ctx.workspaceId,

@@ -21,7 +21,7 @@ export { REMOTE_IMAGE_TIMEOUT_MS };
 export const REMOTE_IMAGE_CONCURRENCY = REMOTE_DOWNLOAD_CONCURRENCY;
 
 export type RemoteImageDeps = RemoteDownloadDeps;
-export type StoreRemoteImageInput = { originPageId: PageId; url: string };
+export type StoreRemoteImageInput = { originPageId: PageId; url: string; cover?: boolean };
 
 export type RemoteImageStore = {
   /** Throws AppError: NOT_FOUND / FORBIDDEN before any fetch; VALIDATION_FAILED, FILE_TOO_LARGE or FILE_TYPE_MISMATCH after. */
@@ -70,7 +70,8 @@ function createImageStore(
     store: op("page.update", originPageFacts<StoreRemoteImageInput>(deps), (ctx, input) =>
       slot(async () => {
         const image = await download(deps, input.url);
-        return files.ingest(ctx, { originPageId: input.originPageId, name: remoteImageName(input.url), contentType: image.mime, bytes: image.bytes });
+        const { originPageId, url, cover = false } = input;
+        return files.ingest(ctx, { originPageId, name: remoteImageName(url), contentType: image.mime, bytes: image.bytes, cover });
       }),
     ),
   };

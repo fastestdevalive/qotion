@@ -20,6 +20,7 @@ import { navigate } from "../../common/routing/index.ts";
 import { useTheme } from "../../common/theme/index.ts";
 import { installLinkGuard, installLinkOpen, resolveFileUrl } from "./links.ts";
 import { editorSchema, listEnterOutdent } from "./schema.ts";
+import type { lockedGuard } from "./lockedGuard.ts";
 import { staleViewGuard } from "./staleViewGuard.ts";
 import { installClickBelow, installTabGuard, keepCaretOnCheckbox, surfaceKeys } from "./surfaceKeys.ts";
 
@@ -41,7 +42,9 @@ export interface EditorSurfaceProps {
   awareness: Awareness;
   user: CollabAwarenessUser;
   editable: boolean;
-  uploadFile: (file: File) => Promise<string>;
+  /** Absent where files cannot be stored: the image and file blocks then take a link only */
+  uploadFile?: (file: File) => Promise<string>;
+  guard?: ReturnType<typeof lockedGuard>;
   /** Rendered inside BlockNoteView, so BlockNote hooks (editor context) work in them. */
   children?: ReactNode;
 }
@@ -101,15 +104,15 @@ function nameDefaultColor(dictionary: { color_picker: { colors: Record<string, s
 }
 
 /** The BlockNote view bound to a Y.Doc; the transport (provider) lives in CollabEditor. */
-export function EditorSurface({ doc, awareness, user, editable, uploadFile, children }: EditorSurfaceProps): ReactElement {
+export function EditorSurface({ doc, awareness, user, editable, uploadFile, guard, children }: EditorSurfaceProps): ReactElement {
   const { mode } = useTheme();
   const placeholder = placeholderText();
   const editor = useCreateBlockNote(
     {
       schema: editorSchema,
-      extensions: [listEnterOutdent, tableEnter, surfaceKeys, staleViewGuard(), CollaborationExtension({ provider: { awareness }, fragment: doc.getXmlFragment(DOC_FRAGMENT), user }), commentRanges(doc)],
+      extensions: [listEnterOutdent, tableEnter, surfaceKeys, staleViewGuard(), CollaborationExtension({ provider: { awareness }, fragment: doc.getXmlFragment(DOC_FRAGMENT), user }), commentRanges(doc), ...(guard === undefined ? [] : [guard])],
       disableExtensions: ["history"],
-      uploadFile,
+      ...(uploadFile === undefined ? {} : { uploadFile }),
       // Never settles for an empty url, so BlockNote sets no `src`.
       resolveFileUrl: (url: string) => resolveFileUrl(url) ?? new Promise<string>(() => undefined),
       placeholders: { default: placeholder, emptyDocument: placeholder, checkListItem: "To-do" },

@@ -9210,6 +9210,983 @@
         }
       }
     },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/lock": {
+      "get": {
+        "operationId": "getPageLock",
+        "summary": "Get the encrypted body of a locked page",
+        "tags": [
+          "pages"
+        ],
+        "description": "Returns the ciphertext and the password-wrapped key. Only a client that knows the password can read the body.",
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceIdInput"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/PageIdInput"
+            },
+            "in": "path",
+            "name": "pageId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-4]$"
+            },
+            "in": "header",
+            "name": "x-tn-account",
+            "required": false,
+            "description": "Required. Index (0-4) of the device account the request acts as"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/UserIdInput"
+            },
+            "in": "header",
+            "name": "x-tn-user",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The encrypted body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageLockState"
+                },
+                "example": {
+                  "envelope": {
+                    "v": 1,
+                    "key": {
+                      "v": 1,
+                      "keyId": "01950000-0000-7000-8000-0000000000a1",
+                      "kdf": {
+                        "name": "PBKDF2-SHA-256",
+                        "iterations": 600000,
+                        "salt": "AAECAwQFBgcICQoLDA0ODw=="
+                      },
+                      "cipher": "AES-256-GCM",
+                      "nonce": "AAECAwQFBgcICQoL",
+                      "wrappedKey": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4v"
+                    },
+                    "body": {
+                      "schemaVersion": 5,
+                      "nonce": "AAECAwQFBgcICQoL",
+                      "ciphertext": "AAECAwQFBgcICQoLDA0ODxAREhM="
+                    }
+                  },
+                  "revision": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED, ACCOUNT_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED, ACCOUNT_NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAGE_NOT_LOCKED, ACCOUNT_MISMATCH",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "lockPage",
+        "summary": "Lock a page with a password",
+        "tags": [
+          "pages"
+        ],
+        "description": "Stores the encrypted body and deletes the readable one with everything derived from it, in one transaction. STALE_VERSION when the body changed since `base`: read the source again and retry. Needs page.delete_forever, as nobody gets the page back without the password. Agents are refused.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockPageInputInput"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceIdInput"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/PageIdInput"
+            },
+            "in": "path",
+            "name": "pageId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-4]$"
+            },
+            "in": "header",
+            "name": "x-tn-account",
+            "required": false,
+            "description": "Required. Index (0-4) of the device account the request acts as"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/UserIdInput"
+            },
+            "in": "header",
+            "name": "x-tn-user",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The locked page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LockPageResponse"
+                },
+                "example": {
+                  "page": {
+                    "id": "01950000-0000-7000-8000-000000000030",
+                    "workspaceId": "01950000-0000-7000-8000-000000000010",
+                    "teamId": "01950000-0000-7000-8000-000000000020",
+                    "parentType": "team",
+                    "parentPageId": null,
+                    "collectionId": null,
+                    "title": "Roadmap",
+                    "icon": null,
+                    "position": "a0",
+                    "version": 2,
+                    "createdBy": "01950000-0000-7000-8000-000000000001",
+                    "updatedAt": "2026-12-09T11:00:00.000Z",
+                    "trashedAt": null,
+                    "locked": true
+                  },
+                  "revision": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED, ACCOUNT_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED, ACCOUNT_NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN, ORIGIN_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAGE_TRASHED, PAGE_LOCKED, PAGE_LOCK_BLOCKED, STALE_VERSION, IDEMPOTENCY_CONFLICT, ACCOUNT_MISMATCH",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/lock/source": {
+      "get": {
+        "operationId": "getPageLockSource",
+        "summary": "Get the body to encrypt",
+        "tags": [
+          "pages"
+        ],
+        "description": "Returns the page's current body, a value that names it, and what still forbids the lock. Databases, database rows and pages that are locked already are refused. Needs page.delete_forever.",
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceIdInput"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/PageIdInput"
+            },
+            "in": "path",
+            "name": "pageId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-4]$"
+            },
+            "in": "header",
+            "name": "x-tn-account",
+            "required": false,
+            "description": "Required. Index (0-4) of the device account the request acts as"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/UserIdInput"
+            },
+            "in": "header",
+            "name": "x-tn-user",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The body and what forbids the lock",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageLockSource"
+                },
+                "example": {
+                  "ydoc": "AAA=",
+                  "schemaVersion": 5,
+                  "base": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "blockers": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED, ACCOUNT_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED, ACCOUNT_NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAGE_TRASHED, PAGE_LOCKED, PAGE_LOCK_BLOCKED, ACCOUNT_MISMATCH",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/lock/body": {
+      "put": {
+        "operationId": "saveLockedBody",
+        "summary": "Save the encrypted body",
+        "tags": [
+          "pages"
+        ],
+        "description": "Replaces the encrypted body. STALE_VERSION when `baseRevision` is not the current one or the page was locked anew: read the lock again, merge and retry. WRONG_LOCK_KEY without the write secret of this lock. Agents are refused.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveLockedBodyInputInput"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceIdInput"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/PageIdInput"
+            },
+            "in": "path",
+            "name": "pageId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-4]$"
+            },
+            "in": "header",
+            "name": "x-tn-account",
+            "required": false,
+            "description": "Required. Index (0-4) of the device account the request acts as"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/UserIdInput"
+            },
+            "in": "header",
+            "name": "x-tn-user",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LockRevisionResponse"
+                },
+                "example": {
+                  "revision": 2
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED, ACCOUNT_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED, ACCOUNT_NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN, WRONG_LOCK_KEY, ORIGIN_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAGE_TRASHED, PAGE_NOT_LOCKED, STALE_VERSION, ACCOUNT_MISMATCH",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/lock/key": {
+      "put": {
+        "operationId": "changePageLockKey",
+        "summary": "Change the password of a locked page",
+        "tags": [
+          "pages"
+        ],
+        "description": "Stores the same data key wrapped with a new password; the body is not encrypted again. Takes the write secret, as a save does. Agents are refused.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeLockKeyInputInput"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceIdInput"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/PageIdInput"
+            },
+            "in": "path",
+            "name": "pageId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-4]$"
+            },
+            "in": "header",
+            "name": "x-tn-account",
+            "required": false,
+            "description": "Required. Index (0-4) of the device account the request acts as"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/UserIdInput"
+            },
+            "in": "header",
+            "name": "x-tn-user",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LockRevisionResponse"
+                },
+                "example": {
+                  "revision": 2
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED, ACCOUNT_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED, ACCOUNT_NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN, WRONG_LOCK_KEY, ORIGIN_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAGE_TRASHED, PAGE_NOT_LOCKED, STALE_VERSION, ACCOUNT_MISMATCH",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/pages/{pageId}/lock/remove": {
+      "post": {
+        "operationId": "removePageLock",
+        "summary": "Remove the lock of a page",
+        "tags": [
+          "pages"
+        ],
+        "description": "Stores the decrypted body, which the server can read, search and share again, and deletes the encrypted one. Takes the write secret, as a save does. Agents are refused.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemovePageLockInputInput"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceIdInput"
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/PageIdInput"
+            },
+            "in": "path",
+            "name": "pageId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-4]$"
+            },
+            "in": "header",
+            "name": "x-tn-account",
+            "required": false,
+            "description": "Required. Index (0-4) of the device account the request acts as"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/UserIdInput"
+            },
+            "in": "header",
+            "name": "x-tn-user",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page without a lock",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponse"
+                },
+                "example": {
+                  "page": {
+                    "id": "01950000-0000-7000-8000-000000000030",
+                    "workspaceId": "01950000-0000-7000-8000-000000000010",
+                    "teamId": "01950000-0000-7000-8000-000000000020",
+                    "parentType": "team",
+                    "parentPageId": null,
+                    "collectionId": null,
+                    "title": "Roadmap",
+                    "icon": null,
+                    "position": "a0",
+                    "version": 2,
+                    "createdBy": "01950000-0000-7000-8000-000000000001",
+                    "updatedAt": "2026-12-09T11:00:00.000Z",
+                    "trashedAt": null
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DOC_TOO_LARGE, VALIDATION_FAILED, ACCOUNT_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED, ACCOUNT_NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN, WRONG_LOCK_KEY, ORIGIN_REJECTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAGE_TRASHED, PAGE_NOT_LOCKED, STALE_VERSION, IDEMPOTENCY_CONFLICT, ACCOUNT_MISMATCH",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/page-templates": {
       "get": {
         "operationId": "listPageTemplates",
@@ -10183,7 +11160,7 @@
         "tags": [
           "files"
         ],
-        "description": "Creates a pending file on a page the caller may edit and returns where to PUT the bytes. The declared mime is advisory: the bytes are sniffed when the upload is completed. Needs page.update.",
+        "description": "Creates a pending file on a page the caller may edit and returns where to PUT the bytes. The declared mime is advisory: the bytes are sniffed when the upload is completed. Needs page.update. A page locked with a password takes a cover only.",
         "requestBody": {
           "required": true,
           "content": {
@@ -10299,7 +11276,7 @@
             }
           },
           "409": {
-            "description": "PAGE_TRASHED, ACCOUNT_MISMATCH",
+            "description": "PAGE_TRASHED, PAGE_LOCKED, ACCOUNT_MISMATCH",
             "content": {
               "application/json": {
                 "schema": {
@@ -11019,7 +11996,7 @@
         "tags": [
           "workspaces"
         ],
-        "description": "Streams a ZIP of every page the caller may read, one folder per teamspace; nothing from Trash. Pages are `Title.md` with their subpages in `Title/`, databases are `Title.csv` with the rows that have a body in `Title/`, and uploaded files are in `files/`; links between them are relative. At most 20,000 pages, 20,000 files and 2 GiB of files (409 `LIMIT_EXCEEDED`).",
+        "description": "Streams a ZIP of every page the caller may read, one folder per teamspace; nothing from Trash. Pages are `Title.md` with their subpages in `Title/`, databases are `Title.csv` with the rows that have a body in `Title/`, and uploaded files are in `files/`; links between them are relative. A page locked with a password is a file that says so. At most 20,000 pages, 20,000 files and 2 GiB of files (409 `LIMIT_EXCEEDED`).",
         "parameters": [
           {
             "schema": {
@@ -11136,7 +12113,7 @@
         "tags": [
           "pages"
         ],
-        "description": "Streams a ZIP of a page and everything under it; nothing from Trash. Needs page.read. Pages are `Title.md` with their subpages in `Title/`, databases are `Title.csv` with the rows that have a body in `Title/`, and uploaded files are in `files/`; links between them are relative. At most 20,000 pages, 20,000 files and 2 GiB of files (409 `LIMIT_EXCEEDED`).",
+        "description": "Streams a ZIP of a page and everything under it; nothing from Trash. Needs page.read. Pages are `Title.md` with their subpages in `Title/`, databases are `Title.csv` with the rows that have a body in `Title/`, and uploaded files are in `files/`; links between them are relative. A page locked with a password is a file that says so. At most 20,000 pages, 20,000 files and 2 GiB of files (409 `LIMIT_EXCEEDED`).",
         "parameters": [
           {
             "schema": {
@@ -21427,6 +22404,135 @@
         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$",
         "description": "UTC instant YYYY-MM-DDTHH:MM:SS.sssZ"
       },
+      "PageLockKeyV1Input": {
+        "type": "object",
+        "properties": {
+          "v": {
+            "type": "number",
+            "const": 1
+          },
+          "keyId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "kdf": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "const": "PBKDF2-SHA-256"
+              },
+              "iterations": {
+                "type": "integer",
+                "minimum": 600000,
+                "maximum": 10000000
+              },
+              "salt": {
+                "type": "string",
+                "minLength": 24,
+                "maxLength": 24,
+                "format": "base64",
+                "contentEncoding": "base64",
+                "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
+              }
+            },
+            "required": [
+              "name",
+              "iterations",
+              "salt"
+            ]
+          },
+          "cipher": {
+            "type": "string",
+            "const": "AES-256-GCM"
+          },
+          "nonce": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 16,
+            "format": "base64",
+            "contentEncoding": "base64",
+            "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
+          },
+          "wrappedKey": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64,
+            "format": "base64",
+            "contentEncoding": "base64",
+            "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
+          }
+        },
+        "required": [
+          "v",
+          "keyId",
+          "kdf",
+          "cipher",
+          "nonce",
+          "wrappedKey"
+        ],
+        "description": "The password-wrapped data key of a locked page (stored JSONB, v1)"
+      },
+      "PageLockBodyV1Input": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "nonce": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 16,
+            "format": "base64",
+            "contentEncoding": "base64",
+            "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
+          },
+          "ciphertext": {
+            "type": "string",
+            "minLength": 24,
+            "maxLength": 11184832
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "nonce",
+          "ciphertext"
+        ],
+        "description": "The encrypted Yjs state of a locked page's body"
+      },
+      "PageLockEnvelopeV1Input": {
+        "type": "object",
+        "properties": {
+          "v": {
+            "type": "number",
+            "const": 1
+          },
+          "key": {
+            "$ref": "#/components/schemas/PageLockKeyV1Input"
+          },
+          "body": {
+            "$ref": "#/components/schemas/PageLockBodyV1Input"
+          }
+        },
+        "required": [
+          "v",
+          "key",
+          "body"
+        ],
+        "description": "Everything a browser needs, besides the password, to open a locked page"
+      },
+      "PageLockWriteSecretInput": {
+        "type": "string",
+        "minLength": 44,
+        "maxLength": 44,
+        "format": "base64",
+        "contentEncoding": "base64",
+        "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+        "description": "Proof that the caller opened the lock. The server keeps only its SHA-256"
+      },
       "SafeUrlInput": {
         "type": "string",
         "minLength": 1,
@@ -21677,6 +22783,183 @@
           }
         ]
       },
+      "LockPageInputInput": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "envelope": {
+            "$ref": "#/components/schemas/PageLockEnvelopeV1Input"
+          },
+          "writeSecret": {
+            "$ref": "#/components/schemas/PageLockWriteSecretInput"
+          }
+        },
+        "required": [
+          "base",
+          "envelope",
+          "writeSecret"
+        ],
+        "additionalProperties": false,
+        "description": "Replace the page's body with its encrypted form",
+        "examples": [
+          {
+            "base": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "envelope": {
+              "v": 1,
+              "key": {
+                "v": 1,
+                "keyId": "01950000-0000-7000-8000-0000000000a1",
+                "kdf": {
+                  "name": "PBKDF2-SHA-256",
+                  "iterations": 600000,
+                  "salt": "AAECAwQFBgcICQoLDA0ODw=="
+                },
+                "cipher": "AES-256-GCM",
+                "nonce": "AAECAwQFBgcICQoL",
+                "wrappedKey": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4v"
+              },
+              "body": {
+                "schemaVersion": 5,
+                "nonce": "AAECAwQFBgcICQoL",
+                "ciphertext": "AAECAwQFBgcICQoLDA0ODxAREhM="
+              }
+            },
+            "writeSecret": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+          }
+        ]
+      },
+      "SaveLockedBodyInputInput": {
+        "type": "object",
+        "properties": {
+          "keyId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "writeSecret": {
+            "$ref": "#/components/schemas/PageLockWriteSecretInput"
+          },
+          "body": {
+            "$ref": "#/components/schemas/PageLockBodyV1Input"
+          }
+        },
+        "required": [
+          "keyId",
+          "baseRevision",
+          "writeSecret",
+          "body"
+        ],
+        "additionalProperties": false,
+        "description": "A new encrypted body, made from `baseRevision`",
+        "examples": [
+          {
+            "keyId": "01950000-0000-7000-8000-0000000000a1",
+            "baseRevision": 1,
+            "writeSecret": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+            "body": {
+              "schemaVersion": 5,
+              "nonce": "AAECAwQFBgcICQoL",
+              "ciphertext": "AAECAwQFBgcICQoLDA0ODxAREhM="
+            }
+          }
+        ]
+      },
+      "ChangeLockKeyInputInput": {
+        "type": "object",
+        "properties": {
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "writeSecret": {
+            "$ref": "#/components/schemas/PageLockWriteSecretInput"
+          },
+          "key": {
+            "$ref": "#/components/schemas/PageLockKeyV1Input"
+          }
+        },
+        "required": [
+          "baseRevision",
+          "writeSecret",
+          "key"
+        ],
+        "additionalProperties": false,
+        "description": "The same data key wrapped with a new password",
+        "examples": [
+          {
+            "baseRevision": 1,
+            "writeSecret": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+            "key": {
+              "v": 1,
+              "keyId": "01950000-0000-7000-8000-0000000000a1",
+              "kdf": {
+                "name": "PBKDF2-SHA-256",
+                "iterations": 600000,
+                "salt": "AAECAwQFBgcICQoLDA0ODw=="
+              },
+              "cipher": "AES-256-GCM",
+              "nonce": "AAECAwQFBgcICQoL",
+              "wrappedKey": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4v"
+            }
+          }
+        ]
+      },
+      "RemovePageLockInputInput": {
+        "type": "object",
+        "properties": {
+          "keyId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "writeSecret": {
+            "$ref": "#/components/schemas/PageLockWriteSecretInput"
+          },
+          "schemaVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "ydoc": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 11184832
+          }
+        },
+        "required": [
+          "keyId",
+          "baseRevision",
+          "writeSecret",
+          "schemaVersion",
+          "ydoc"
+        ],
+        "additionalProperties": false,
+        "description": "The decrypted body (base64 Yjs state), stored readable again",
+        "examples": [
+          {
+            "keyId": "01950000-0000-7000-8000-0000000000a1",
+            "baseRevision": 1,
+            "writeSecret": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+            "schemaVersion": 5,
+            "ydoc": "AAA="
+          }
+        ]
+      },
       "ReorderFavoriteInputInput": {
         "type": "object",
         "properties": {
@@ -21727,6 +23010,10 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "cover": {
+            "description": "The file is for the page's cover, which stays readable on a locked page",
+            "type": "boolean"
           }
         },
         "required": [
@@ -25571,6 +26858,130 @@
         "additionalProperties": false,
         "description": "Date-only or instant value, optional range end and IANA zone"
       },
+      "PageLockKeyV1": {
+        "type": "object",
+        "properties": {
+          "v": {
+            "type": "number",
+            "const": 1
+          },
+          "keyId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "kdf": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "const": "PBKDF2-SHA-256"
+              },
+              "iterations": {
+                "type": "integer",
+                "minimum": 600000,
+                "maximum": 10000000
+              },
+              "salt": {
+                "type": "string",
+                "minLength": 24,
+                "maxLength": 24,
+                "format": "base64",
+                "contentEncoding": "base64",
+                "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
+              }
+            },
+            "required": [
+              "name",
+              "iterations",
+              "salt"
+            ],
+            "additionalProperties": false
+          },
+          "cipher": {
+            "type": "string",
+            "const": "AES-256-GCM"
+          },
+          "nonce": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 16,
+            "format": "base64",
+            "contentEncoding": "base64",
+            "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
+          },
+          "wrappedKey": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64,
+            "format": "base64",
+            "contentEncoding": "base64",
+            "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
+          }
+        },
+        "required": [
+          "v",
+          "keyId",
+          "kdf",
+          "cipher",
+          "nonce",
+          "wrappedKey"
+        ],
+        "additionalProperties": false,
+        "description": "The password-wrapped data key of a locked page (stored JSONB, v1)"
+      },
+      "PageLockBodyV1": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "nonce": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 16,
+            "format": "base64",
+            "contentEncoding": "base64",
+            "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
+          },
+          "ciphertext": {
+            "type": "string",
+            "minLength": 24,
+            "maxLength": 11184832
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "nonce",
+          "ciphertext"
+        ],
+        "additionalProperties": false,
+        "description": "The encrypted Yjs state of a locked page's body"
+      },
+      "PageLockEnvelopeV1": {
+        "type": "object",
+        "properties": {
+          "v": {
+            "type": "number",
+            "const": 1
+          },
+          "key": {
+            "$ref": "#/components/schemas/PageLockKeyV1"
+          },
+          "body": {
+            "$ref": "#/components/schemas/PageLockBodyV1"
+          }
+        },
+        "required": [
+          "v",
+          "key",
+          "body"
+        ],
+        "additionalProperties": false,
+        "description": "Everything a browser needs, besides the password, to open a locked page"
+      },
       "SafeUrl": {
         "type": "string",
         "minLength": 1,
@@ -25766,6 +27177,10 @@
           },
           "isTemplate": {
             "description": "True for a database template page (parentType reads `collection`)",
+            "type": "boolean"
+          },
+          "locked": {
+            "description": "True when the body is encrypted with a password; title, icon and cover stay readable",
             "type": "boolean"
           }
         },
@@ -25967,6 +27382,10 @@
             }
           },
           "canEdit": {
+            "type": "boolean"
+          },
+          "canLock": {
+            "description": "True when the caller may lock the page with a password, which takes the right to delete it forever",
             "type": "boolean"
           },
           "isDatabase": {
@@ -26195,6 +27614,148 @@
               "01950000-0000-7000-8000-000000000030",
               "01950000-0000-7000-8000-000000000031"
             ]
+          }
+        ]
+      },
+      "PageLockSource": {
+        "type": "object",
+        "properties": {
+          "ydoc": {
+            "type": "string"
+          },
+          "schemaVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "base": {
+            "type": "string"
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ydoc",
+          "schemaVersion",
+          "base",
+          "blockers"
+        ],
+        "additionalProperties": false,
+        "description": "The page's current body (base64 Yjs state) to encrypt, and what still forbids the lock",
+        "examples": [
+          {
+            "ydoc": "AAA=",
+            "schemaVersion": 5,
+            "base": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "blockers": []
+          }
+        ]
+      },
+      "PageLockState": {
+        "type": "object",
+        "properties": {
+          "envelope": {
+            "$ref": "#/components/schemas/PageLockEnvelopeV1"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "envelope",
+          "revision"
+        ],
+        "additionalProperties": false,
+        "description": "The encrypted body of a locked page and its revision",
+        "examples": [
+          {
+            "envelope": {
+              "v": 1,
+              "key": {
+                "v": 1,
+                "keyId": "01950000-0000-7000-8000-0000000000a1",
+                "kdf": {
+                  "name": "PBKDF2-SHA-256",
+                  "iterations": 600000,
+                  "salt": "AAECAwQFBgcICQoLDA0ODw=="
+                },
+                "cipher": "AES-256-GCM",
+                "nonce": "AAECAwQFBgcICQoL",
+                "wrappedKey": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4v"
+              },
+              "body": {
+                "schemaVersion": 5,
+                "nonce": "AAECAwQFBgcICQoL",
+                "ciphertext": "AAECAwQFBgcICQoLDA0ODxAREhM="
+              }
+            },
+            "revision": 1
+          }
+        ]
+      },
+      "LockPageResponse": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "$ref": "#/components/schemas/PageSummary"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "page",
+          "revision"
+        ],
+        "additionalProperties": false,
+        "description": "The locked page and the revision of its encrypted body",
+        "examples": [
+          {
+            "page": {
+              "id": "01950000-0000-7000-8000-000000000030",
+              "workspaceId": "01950000-0000-7000-8000-000000000010",
+              "teamId": "01950000-0000-7000-8000-000000000020",
+              "parentType": "team",
+              "parentPageId": null,
+              "collectionId": null,
+              "title": "Roadmap",
+              "icon": null,
+              "position": "a0",
+              "version": 2,
+              "createdBy": "01950000-0000-7000-8000-000000000001",
+              "updatedAt": "2026-12-09T11:00:00.000Z",
+              "trashedAt": null,
+              "locked": true
+            },
+            "revision": 1
+          }
+        ]
+      },
+      "LockRevisionResponse": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "additionalProperties": false,
+        "description": "The revision this write made",
+        "examples": [
+          {
+            "revision": 2
           }
         ]
       },

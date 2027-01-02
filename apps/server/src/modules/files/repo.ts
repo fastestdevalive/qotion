@@ -111,6 +111,19 @@ export async function syncUnreferenced(orm: Orm, o: { fileIds: readonly FileId[]
     .where(and(inArray(files.id, ids), isNull(files.unreferencedSince), hasNoRefs));
 }
 
+/** An upload that is still running ends as `failed`, which closes it for its late bytes */
+export async function expireUnshown(orm: Orm, o: { workspaceId: WorkspaceId; pageId: PageId; at: Date }): Promise<void> {
+  await orm
+    .update(files)
+    .set({
+      name: "file",
+      status: sql`case when ${files.status} in ('pending', 'processing') then 'failed' else ${files.status} end`,
+      completedAt: sql`coalesce(${files.completedAt}, ${o.at})`,
+      unreferencedSince: new Date(0),
+    })
+    .where(and(eq(files.workspaceId, o.workspaceId), eq(files.pageId, o.pageId), hasNoRefs));
+}
+
 export const GC_BATCH = 500;
 
 /** Restricts a GC run to some workspaces; `undefined` = all of them (production). */

@@ -71,6 +71,7 @@ describe("stampAwareness", () => {
       readOnlyReason: null,
       connection: undefined,
       closing: false,
+      frozen: false,
       ownedAwareness: ownedA,
     });
 

@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { ReactElement } from "react";
 import { PageId, RowId, type PageDetail, type WorkspaceId } from "@tn/core/contracts";
 import { useIsMobile } from "../../common/layout/useIsMobile.ts";
@@ -7,6 +7,7 @@ import { Skeleton } from "../../common/ui/Skeleton.tsx";
 import { PageDiscussion, useInlineThreads, useThreadsSettled } from "../comments/index.ts";
 import { RowHeader, databaseActions, databaseSelectors, useDatabase } from "../database/index.ts";
 import { CollabEditor } from "../editor/index.ts";
+import { LockedBody, usePageLock } from "../page-lock/index.ts";
 import type { PageContext } from "./api.ts";
 import { BlankPageStart, canStartFromTemplate } from "./components/BlankPageStart.tsx";
 import { useBlockMove } from "./components/MoveBlocksDialog.tsx";
@@ -91,6 +92,10 @@ export function PageBody(props: PageBodyProps): ReactElement {
   const peeking = new URLSearchParams(useLocation().search).has("peek");
   const threadsSettled = useThreadsSettled(PageId.parse(props.detail.page.id), !peeking);
   const mobile = useIsMobile();
+  const lock = usePageLock(props.account.userId, PageId.parse(props.detail.page.id));
+  // A lock removed elsewhere: the locked body stays until it has handed over what is not saved yet
+  const encrypted = props.detail.page.locked === true || (lock !== null && lock.status !== "gone");
+  if (encrypted) return <EncryptedBody {...props} />;
   if (awaitingProps) return <Skeleton className="editor-skeleton" label="Loading properties" />;
   // Phone only: discussions arriving above a visible body push it down. The body is mounted out of sight meanwhile,
   // so the editor loads and syncs alongside the threads instead of after them.
@@ -103,6 +108,13 @@ export function PageBody(props: PageBodyProps): ReactElement {
       </div>
     </>
   );
+}
+
+function EncryptedBody({ detail, account }: PageBodyProps): ReactElement {
+  const { accountIndex, userId, workspaceId } = account;
+  const pageId = detail.page.id;
+  const page = useMemo(() => ({ account: accountIndex, userId, workspaceId, pageId }), [accountIndex, userId, workspaceId, pageId]);
+  return <LockedBody key={pageId} page={page} locked={detail.page.locked === true} editable={canMoveBlocks(detail)} />;
 }
 
 function LoadedBody({ detail, draftTitle, isRow, account, comments, holding }: PageBodyProps & { holding: boolean }): ReactElement {

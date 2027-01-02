@@ -150,7 +150,7 @@ async function registerHttp(
   const prefs = createPrefsService({ pool: db.pool, orm: db.orm });
   const notifications = composeNotifications({ app, env, db, auth: ports.auth, jobs: ports.jobs, bus: ports.bus, mailer: ports.mailer, push: ports.push, write, access, workspaceHooks: hooks,
     docs: { readYDocFlushed: (ctx, pageId) => content.flushedDocs.readYDocFlushed(ctx, pageId) } });
-  const content = composeContent({ app, env, db, auth: ports.auth, jobs: ports.jobs, bus: ports.bus, write, access, workspaceHooks: hooks, onBodyDerived: notifications.bodyMentions });
+  const content = composeContent({ app, env, db, auth: ports.auth, jobs: ports.jobs, bus: ports.bus, write, access, workspaceHooks: hooks, onBodyDerived: notifications.bodyMentions, lockComments: notifications.lockComments });
   const { importer } = createServices({ env, db, write, access, workspaces: service, content: { ...content.services, docs: content.docWriter }, comments: notifications.comments });
   const members = composeMembers({ app, db, write, access, hooks });
   const registerMcp = composeMcp({ app, env, db, auth: ports.auth, write, access, workspaces: service, workspaceHooks: hooks, content, comments: notifications.comments, teams: members.teams, teamMembership: members.membership });

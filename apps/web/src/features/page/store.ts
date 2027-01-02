@@ -1,6 +1,6 @@
 // Page store (SKILL §9): the PageDetail of the open page, an optimistic title with a debounced PATCH,
 // and the session's recent pages for Home. Plain TS; React only in useStore.ts.
-import type { PageCover, PageId } from "@tn/core/contracts";
+import type { PageCover, PageId, PageSummary } from "@tn/core/contracts";
 import { pageApi, type PageApi, type PageContext, type PageCoverUploadRequest } from "./api.ts";
 import {
   type MoveTarget,
@@ -53,6 +53,8 @@ export interface PageStore {
     setPageFormat(pageId: PageId, format: { fullWidth?: boolean; smallText?: boolean }, options?: { quiet?: boolean }): Promise<void>;
     setPageCover(pageId: PageId, cover: PageCover | null): Promise<void>;
     /** Any page (a peeked row too), so the context is passed in. */
+    /** Shows what a write made elsewhere returned (a lock set or removed) without waiting for its event */
+    adoptPage(page: PageSummary): void;
     uploadCover(req: PageCoverUploadRequest): Promise<PageCover | null>;
     trash(pageId: PageId, ctx?: PageContext): Promise<boolean>;
     restore(pageId: PageId, ctx?: PageContext, onRestored?: (res: RestorePageResponse) => void): Promise<boolean>;
@@ -100,6 +102,13 @@ async function runTrash(
     setState(internals, { error: errorMessage(err) });
     return false;
   }
+}
+
+function runAdoptPage(internals: Internals, page: PageSummary): void {
+  const { detail } = internals.state;
+  if (detail?.page.id !== page.id || page.version < detail.page.version) return;
+  const { locked = false, version } = page;
+  setState(internals, { detail: { ...detail, page: { ...detail.page, locked, version } } });
 }
 
 function createInternals(opts: PageStoreOptions): Internals {
@@ -153,6 +162,7 @@ export function createPageStore(opts: PageStoreOptions = {}): PageStore {
       setIcon: (icon) => runSetIcon(internals, icon),
       setPageFormat: (pageId, format, options) => runSetSettings(internals, { pageId, patch: format, quiet: options?.quiet }),
       setPageCover: (pageId, cover) => runSetSettings(internals, { pageId, patch: { cover } }),
+      adoptPage: (page) => runAdoptPage(internals, page),
       uploadCover: (req) => runUploadCover(internals, req),
       trash: (pageId, ctx) => runTrash(internals, sync, { pageId, ctx: ctx ?? null }),
       restore: (pageId, ctx, onRestored) => runRestore(actionEnv, { pageId, ctx: ctx ?? null, onRestored }),

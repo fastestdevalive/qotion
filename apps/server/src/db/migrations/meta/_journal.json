@@ -36,6 +36,13 @@
       "when": 1798534165044,
       "tag": "0004_passkeys",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798886511682,
+      "tag": "0005_page_locks",
+      "breakpoints": true
     }
   ]
 }

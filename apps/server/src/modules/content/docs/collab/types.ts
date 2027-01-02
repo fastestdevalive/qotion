@@ -63,6 +63,8 @@ export type DocEntry = {
   connection: Connection<CollabContext> | undefined;
   /** A close was requested; applied when `connection` appears. */
   closing: boolean;
+  /** Refuses writes while the page is being locked, whatever `readOnlyReason` says */
+  frozen: boolean;
   /** Awareness client ids this connection may publish for. */
   ownedAwareness: Set<number>;
 };

@@ -6,8 +6,9 @@ import { actionFailureText } from "./actions.ts";
 import type { PageCoverUploadRequest } from "./api.ts";
 import { setState, type Internals } from "./titleState.ts";
 
-export type PageSettings = Pick<PatchPageInput, "fullWidth" | "smallText" | "cover">;
-type Field = keyof PageSettings;
+/** `locked` only ever comes from the server: it is not a setting to write */
+export type PageSettings = Pick<PatchPageInput, "fullWidth" | "smallText" | "cover"> & { locked?: boolean };
+type Field = Exclude<keyof PageSettings, "locked">;
 
 interface Pending {
   seq: number;
@@ -43,6 +44,7 @@ export function definedSettings(source: PageSettings): PageSettings {
     ...(source.fullWidth === undefined ? {} : { fullWidth: source.fullWidth }),
     ...(source.smallText === undefined ? {} : { smallText: source.smallText }),
     ...(source.cover === undefined ? {} : { cover: source.cover }),
+    ...(source.locked === undefined ? {} : { locked: source.locked }),
   };
 }
 

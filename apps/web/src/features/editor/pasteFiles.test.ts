@@ -107,3 +107,12 @@ describe("filesOf", () => {
     expect(filesOf(data(["text/html", "Files"]))).toEqual([]);
   });
 });
+
+describe("insertFiles in a locked page", () => {
+  it("inserts nothing and says why", async () => {
+    const editor = BlockNoteEditor.create({ initialContent: [{ type: "paragraph", content: "b" }] });
+    await insertFiles(editor, [png], { blockId: editor.document[0]?.id ?? "", placement: "after" });
+    expect(types(editor)).toEqual(["paragraph"]);
+    expect(messages()).toEqual(["Files can't be added to a locked page"]);
+  });
+});

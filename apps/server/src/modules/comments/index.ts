@@ -8,6 +8,8 @@ export {
   listPageParticipants,
   commentsPurgeOrphansJob,
   commentsBlocksMovedJob,
+  eraseThreads,
+  hasComments,
 } from "./threads/public.ts";
 export { createMentionHooks, type MentionHooks, type MentionsCreated } from "./mentions/public.ts";
 export { createBodyMentionsHandler, mentionablePlugin } from "./body-mentions/public.ts";

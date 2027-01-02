@@ -23,7 +23,7 @@ import { PageUnready } from "./PageUnready.tsx";
 import { setPagePref, usePagePrefs } from "./prefs.ts";
 import { pageActions } from "./store.ts";
 import type { LinkScope } from "./threadLink.ts";
-import { useCommentsPanel } from "./useCommentsPanel.ts";
+import { type CommentsPanelState, useCommentsPanel } from "./useCommentsPanel.ts";
 import { usePage } from "./useStore.ts";
 import "./PageView.css";
 
@@ -64,6 +64,7 @@ function PageLoaded({ detail, draftTitle, database, rowCollection, account }: Pa
   // A peeked row takes over the comments store, and the link in the URL is its own.
   const peeking = new URLSearchParams(useLocation().search).has("peek");
   const isTrashed = detail.page.trashedAt != null;
+  const encrypted = detail.page.locked === true;
   const frozen = !detail.canEdit || isTrashed;
   const comments = useCommentsPanel(detail.page.id, linkScope(peeking, database !== null || isTrashed));
   const prefs = usePagePrefs(account.userId);
@@ -128,7 +129,7 @@ function PageLoaded({ detail, draftTitle, database, rowCollection, account }: Pa
             onIconChange={onIconChange}
             onAddCover={() => onCoverChange(pickRandomCover())}
             commentsOpen={comments.open}
-            onToggleComments={comments.toggle}
+            onToggleComments={encrypted ? undefined : comments.toggle}
             actionsSlot={pageMenu}
           />
           <PageBody
@@ -140,7 +141,15 @@ function PageLoaded({ detail, draftTitle, database, rowCollection, account }: Pa
           />
         </div>
       )}
-      {database === null && <InlineComments pageId={detail.page.id} comments={comments} readOnly={isTrashed} />}
+      {!encrypted && <LoadedComments detail={detail} comments={comments} inline={database === null} />}
+    </div>
+  );
+}
+
+function LoadedComments({ detail, comments, inline }: { detail: PageDetail; comments: CommentsPanelState; inline: boolean }): ReactElement {
+  return (
+    <>
+      {inline && <InlineComments pageId={detail.page.id} comments={comments} readOnly={detail.page.trashedAt != null} />}
       {comments.open && (
         <PageCommentsDrawer
           pageId={detail.page.id}
@@ -149,7 +158,7 @@ function PageLoaded({ detail, draftTitle, database, rowCollection, account }: Pa
           onClose={comments.close}
         />
       )}
-    </div>
+    </>
   );
 }
 

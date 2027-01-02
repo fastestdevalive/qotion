@@ -3,6 +3,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as Y from "yjs";
 import type { ServiceCtx } from "../../../../db/ctx.ts";
 import { scopedRead } from "../../../../db/scoped.ts";
+import { pageLocked } from "../../pages/access.ts";
 import type { PageService } from "../../pages/service.ts";
 import { yDocToBlocks, type ServerPartialBlock } from "../blocks/convert.ts";
 import { blocksToMarkdown } from "../markdown/convert.ts";
@@ -75,7 +76,8 @@ function restoreFileTags(markdown: string, out: FileTags): string {
  */
 export function createPageMarkdown(deps: PageMarkdownDeps) {
   return async function pageMarkdown(ctx: ServiceCtx, pageId: PageId, links?: PortableLinks): Promise<string> {
-    await deps.pages.get(ctx, { pageId });
+    const { page } = await deps.pages.get(ctx, { pageId });
+    if (page.locked === true) throw pageLocked();
     const row = await readDoc(scopedRead(deps.db.orm, ctx.workspaceId), pageId);
     if (row === null) return "";
     const doc = new Y.Doc();

@@ -87,7 +87,7 @@ export interface McpServiceDeps {
     placeDatabaseBlock(ctx: ServiceCtx, input: { pageId: PageId; databaseId: CollectionId; viewId: ViewId }): Promise<void>;
   };
   /** Downloads an agent's https image into the files module (SSRF-guarded); absent: agent images stay links. */
-  remoteImages?: { store(ctx: ServiceCtx, input: { originPageId: PageId; url: string }): Promise<{ url: string; fileId: FileId }> };
+  remoteImages?: { store(ctx: ServiceCtx, input: { originPageId: PageId; url: string; cover?: boolean }): Promise<{ url: string; fileId: FileId }> };
   /** Downloads an agent's https attachment into the files module (SSRF-guarded); absent: attachments stay links. */
   remoteFiles?: { store(ctx: ServiceCtx, input: { originPageId: PageId; url: string; name?: string }): Promise<{ url: string; fileId: FileId }> };
   /** The live page body, for comment quotes. No permission check of its own. */

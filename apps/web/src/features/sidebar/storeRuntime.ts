@@ -16,6 +16,7 @@ import { fetchFavorites, syncFavoritesWithEvent, type FavoriteEnv } from "./favo
 import { type SidebarMutationEnv } from "./mutations.ts";
 import { buildChildren, indexTree, fromSummary, type TreePages } from "./tree.ts";
 import type { PendingMap, SidebarContext, SidebarState } from "./types.ts";
+import { dropCopyLater, dropLockedCopies } from "../../common/offline/lockedDocs.ts";
 
 export function initialState(): SidebarState {
   return {
@@ -136,6 +137,8 @@ export async function runLoad(internals: Internals): Promise<void> {
     const databaseIds = collections === null ? cached.databaseIds : toDatabaseIds(collections);
     const viewsByPage = collections === null ? cached.viewsByPage : internals.state.viewsByPage;
     if (collections !== null) writeCollections(ctx, { databaseIds, viewsByPage: { ...cached.viewsByPage, ...viewsByPage } });
+    // Fire and forget: a copy that could not go now goes with the next tree
+    void dropLockedCopies(ctx.userId, tree.pages.flatMap((page) => (page.locked === true ? [page.id] : []))).catch(() => undefined);
     setState(internals, {
       teams: tree.teams,
       pages: index.pages,
@@ -227,6 +230,7 @@ export function handleDbEvent(internals: Internals, event: SocketEvent): boolean
 
 export function handleEvent(internals: Internals, event: SocketEvent): void {
   if (handleDbEvent(internals, event)) return;
+  if (event.event === "page.updated" && event.changed.locked === true && internals.ctx !== null) dropCopyLater(internals.ctx.userId, event.pageId);
   // Checked before the event settles the pending entry.
   if (mayBeNewDatabase(internals.state, internals.pending, event)) scheduleCollectionsReload(internals);
   const result = applyEventToPages({

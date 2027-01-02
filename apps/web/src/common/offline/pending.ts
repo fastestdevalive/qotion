@@ -52,6 +52,8 @@ export function setDocPending(userId: UserId, pageId: string, pending: boolean):
   publish();
 }
 
+export const isDocPending = (userId: UserId, pageId: string): boolean => docsPending.get(userId)?.has(pageId) ?? false;
+
 /** Unsent changes of one user as this tab knows them: queued writes plus docs not yet acknowledged. */
 export const pendingFor = (userId: UserId): number =>
   (outboxCounts.get(userId) ?? 0) + (docsPending.get(userId)?.size ?? 0);

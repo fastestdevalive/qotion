@@ -21,3 +21,4 @@ export {
   type ResolveInput,
   type UpdateCommentInput,
 } from "./service.ts";
+export { eraseThreads, hasComments } from "./lock-comments.ts";

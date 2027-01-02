@@ -25,7 +25,7 @@ import { withWrite, type WriteDeps } from "../../../../db/withWrite.ts";
 import { AppError } from "../../../../errors.ts";
 import { op, type Op, type WorkspaceAccess } from "../../../workspaces/index.ts";
 import { pageAccessFacts, type PageFacts, type PagesPort } from "../../pages/access.ts";
-import { hasCollectionRow } from "../../pages/repo.ts";
+import { hasCollectionRow, holdUnlocked } from "../../pages/repo.ts";
 import type { CollabContext } from "../collab/types.ts";
 import { readDoc } from "../store/repo.ts";
 import { blockFileIds, bodyFileIds, handOverFiles } from "./move-files.ts";
@@ -94,6 +94,7 @@ async function checkPages(deps: BlockMoveDeps, at: { ctx: ServiceCtx; s: Scoped 
   if (hidden) throw new AppError("INVALID_PARENT");
   if (ctx.actor.kind === "system" || !can(ctx.actor, "page.update", facts)) throw new AppError("FORBIDDEN");
   if (await hasCollectionRow(s, CollectionId.parse(target.pageId))) throw new AppError("INVALID_PARENT");
+  await holdUnlocked(s, [source.pageId, target.pageId]);
   return { source, target };
 }
 

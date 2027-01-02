@@ -63,10 +63,11 @@ async function listAllRows(deps: McpServiceDeps, ctx: ServiceCtx, collectionId: 
 async function readPageOrRow(deps: McpServiceDeps, ctx: ServiceCtx, id: PageId) {
   const detail = await deps.pages.get(ctx, { pageId: id });
   const { title, teamId, collectionId, trashedAt } = detail.page;
+  const locked = detail.page.locked === true ? { locked: true as const } : {};
   const look = { icon: detail.page.icon, cover: detail.page.cover ?? null };
   // `rows.list` skips trashed rows, so a trashed page is answered from its summary alone.
-  if (trashedAt !== null) return { id: detail.page.id, title, teamId, collectionId, properties: {}, trashedAt, ...look };
-  if (collectionId === null) return { id: detail.page.id, title, teamId, collectionId: null, properties: {}, ...look };
+  if (trashedAt !== null) return { id: detail.page.id, title, teamId, collectionId, properties: {}, trashedAt, ...locked, ...look };
+  if (collectionId === null) return { id: detail.page.id, title, teamId, collectionId: null, properties: {}, ...locked, ...look };
   const rowsPage = await deps.rows.list(ctx, { collectionId, ids: [RowId.parse(id)], limit: 1 });
   const row = rowsPage.rows[0];
   if (row === undefined) throw new AppError("NOT_FOUND");

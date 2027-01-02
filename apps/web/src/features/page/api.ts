@@ -174,7 +174,7 @@ export const pageApi: PageApi = {
   },
 
   uploadCover: async ({ ctx, pageId, file }) => {
-    const path = await uploadFile({ workspaceId: ctx.workspaceId, pageId, file, account: ctx.account, userId: ctx.userId });
+    const path = await uploadFile({ workspaceId: ctx.workspaceId, pageId, file, cover: true, account: ctx.account, userId: ctx.userId });
     return PageCover.parse({ v: 1, kind: "file", fileId: path.split("/").at(-1) });
   },
 

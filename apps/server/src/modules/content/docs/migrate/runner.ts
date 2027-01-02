@@ -12,6 +12,9 @@ export type DocMigrationStep = { from: number; to: number; up: (doc: Y.Doc) => v
 /** The steps that bring any older stored doc to `target`. */
 export type DocMigrationRegistry = { target: number; steps: readonly DocMigrationStep[] };
 
+/** For a version that only adds nodes. One that edits documents goes into DOC_EDIT_VERSIONS too, which the browser reads */
+export const stampOnly = (): void => undefined;
+
 /** v2 only adds the `pageMention` inline, so v1 docs need no edit: the step just stamps the version, which makes
  *  editors older than v2 read-only on the page (they would drop the unknown node). v3 merges extra root block
  *  groups into the first. v4 adds the `callout` block, v5 the `dateMention`
@@ -19,11 +22,11 @@ export type DocMigrationRegistry = { target: number; steps: readonly DocMigratio
 export const DOC_MIGRATIONS: DocMigrationRegistry = {
   target: DOC_SCHEMA_VERSION,
   steps: [
-    { from: 1, to: 2, up: () => undefined },
+    { from: 1, to: 2, up: stampOnly },
     { from: 2, to: 3, up: mergeRootGroups },
-    { from: 3, to: 4, up: () => undefined },
-    { from: 4, to: 5, up: () => undefined },
-    { from: 5, to: 6, up: () => undefined },
+    { from: 3, to: 4, up: stampOnly },
+    { from: 4, to: 5, up: stampOnly },
+    { from: 5, to: 6, up: stampOnly },
   ],
 };
 

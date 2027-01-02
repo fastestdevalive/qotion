@@ -85,6 +85,7 @@ async function makeComposedApp(appUrl: string) {
             access,
             workspaceHooks,
             onBodyDerived: notifications.bodyMentions,
+            lockComments: notifications.lockComments,
           });
           await instance.register(metaPlugin, { version: env.version, capabilities: auth.capabilities });
           const registerMcp = composeMcp({

@@ -65,9 +65,10 @@ const rowOf = async (id: FileId) => {
 };
 
 describe("files service", () => {
-  it("every member but setPageRefs is a guarded op", () => {
-    const { setPageRefs, ...ops } = t.service;
+  it("every member but setPageRefs and dropUnshownFiles is a guarded op", () => {
+    const { setPageRefs, dropUnshownFiles, ...ops } = t.service;
     expect(typeof setPageRefs).toBe("function");
+    expect(typeof dropUnshownFiles).toBe("function");
     for (const [name, member] of Object.entries(ops)) expect(isOp(member), name).toBe(true);
   });
 

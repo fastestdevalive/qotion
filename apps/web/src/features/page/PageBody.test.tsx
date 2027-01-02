@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PageBody, type PageBodyProps } from "./PageBody.tsx";
 
-const state = vi.hoisted(() => ({ mobile: true, settled: false }));
+const state = vi.hoisted(() => ({ mobile: true, settled: false, lock: null as { status: string } | null }));
 
 vi.mock("../../common/layout/useIsMobile.ts", () => ({ useIsMobile: () => state.mobile }));
 vi.mock("../../common/routing/index.ts", () => ({ useLocation: () => ({ search: "" }) }));
@@ -18,6 +18,7 @@ vi.mock("../database/index.ts", () => ({
   databaseSelectors: {},
   useDatabase: (select: (s: { scope: null }) => unknown) => select({ scope: null }),
 }));
+vi.mock("../page-lock/index.ts", () => ({ LockedBody: () => <div data-testid="locked" />, usePageLock: () => state.lock }));
 vi.mock("../editor/index.ts", () => ({ CollabEditor: () => <div data-testid="editor" /> }));
 vi.mock("./components/MoveBlocksDialog.tsx", () => ({ useBlockMove: () => ({ onMoveBlocks: () => undefined, ui: null }) }));
 vi.mock("./components/BlankPageStart.tsx", () => ({ BlankPageStart: () => null, canStartFromTemplate: () => false }));
@@ -57,5 +58,25 @@ describe("PageBody while comments load", () => {
     render(<PageBody {...props} />);
     expect(hidden()).toBe(false);
     expect(screen.queryByLabelText("Loading comments")).toBeNull();
+  });
+});
+
+describe("PageBody of a page with a password", () => {
+  const locked = { ...props, detail: { ...props.detail, page: { ...props.detail.page, locked: true } } };
+
+  it("never mounts the normal editor, which would open a plain copy", () => {
+    render(<PageBody {...locked} />);
+    expect(screen.getByTestId("locked")).toBeTruthy();
+    expect(screen.queryByTestId("editor")).toBeNull();
+  });
+
+  it("keeps the locked body until it has handed over its edits, also when the lock is gone already", () => {
+    state.lock = { status: "open" };
+    const view = render(<PageBody {...props} />);
+    expect(screen.queryByTestId("editor")).toBeNull();
+    state.lock = { status: "gone" };
+    view.rerender(<PageBody {...props} />);
+    expect(screen.getByTestId("editor")).toBeTruthy();
+    state.lock = null;
   });
 });

@@ -28,6 +28,7 @@ import { MovePageDialog } from "./MovePageDialog.tsx";
 import { moveMenuFocus } from "../menuKeys.ts";
 import { SHORTCUTS } from "../shortcuts.ts";
 import { LastEditedFooter } from "./LastEditedFooter.tsx";
+import { LockDialogs, LockMenuItems, type LockDialogName } from "./LockMenuItems.tsx";
 import { MenuGlyph } from "./MenuGlyph.tsx";
 import { CommentsItem } from "./mobileComments.tsx";
 import { ActionItem } from "./PageMenuItems.tsx";
@@ -47,7 +48,7 @@ export interface PageMenuProps {
   onToggleSmallText?: () => void;
 }
 
-type Dialog = "activity" | "move" | "delete" | null;
+type Dialog = "activity" | "move" | "delete" | LockDialogName | null;
 
 function useMenuCommands(pageId: PageId) {
   const account = useAccount();
@@ -83,9 +84,10 @@ interface MenuBodyProps {
   readOnly: boolean;
   /** Trashed or read-only. */
   locked: boolean;
+  encrypted: boolean;
 }
 
-function MenuBody({ props, commands, open, close, isRow, readOnly, locked }: MenuBodyProps): ReactElement {
+function MenuBody({ props, commands, open, close, isRow, readOnly, locked, encrypted }: MenuBodyProps): ReactElement {
   const { pageId, trashed = false, template = false } = props;
   const then = (run: () => void) => (): void => {
     close();
@@ -98,7 +100,7 @@ function MenuBody({ props, commands, open, close, isRow, readOnly, locked }: Men
         <FavoriteItem hidden={template} isFavorite={commands.isFavorite} disabled={trashed} onSelect={then(commands.toggleFavorite)} />
         <ActionItem icon={<IconLink size={16} />} label="Copy link" shortcut={SHORTCUTS.copyLink} onSelect={then(commands.copyLink)} />
         {!template && (
-          <ActionItem icon={<IconCopy size={16} />} label="Duplicate" shortcut={SHORTCUTS.duplicate} disabled={locked} onSelect={then(commands.duplicate)} />
+          <ActionItem icon={<IconCopy size={16} />} label="Duplicate" shortcut={SHORTCUTS.duplicate} disabled={locked || encrypted} onSelect={then(commands.duplicate)} />
         )}
         {!isRow && !template && (
           <ActionItem icon={<IconArrowRight size={16} />} label="Move to…" shortcut={SHORTCUTS.moveTo} disabled={locked} onSelect={then(() => open("move"))} />
@@ -107,6 +109,7 @@ function MenuBody({ props, commands, open, close, isRow, readOnly, locked }: Men
           <ActionItem icon={<IconImport size={16} />} label="Export as Markdown" disabled={trashed} onSelect={then(commands.exportMarkdown)} />
         )}
         <AppearanceSubmenu {...props} locked={locked} />
+        {!trashed && <LockMenuItems pageId={pageId} disabled={readOnly} then={then} open={open} />}
         <MenuSeparator />
         <HistoryItems props={props} close={close} onActivity={then(() => open("activity"))} />
         <MenuSeparator />
@@ -142,14 +145,14 @@ function HistoryItems({ props, close, onActivity }: { props: PageMenuProps; clos
   );
 }
 
-type ShortcutOptions = Pick<PageMenuProps, "disabled" | "trashed" | "template"> & { isRow: boolean; move: () => void };
+type ShortcutOptions = Pick<PageMenuProps, "disabled" | "trashed" | "template"> & { isRow: boolean; encrypted: boolean; move: () => void };
 
 /** The menu's keyboard shortcuts, limited to what the menu itself offers. */
-function useMenuShortcuts(commands: ReturnType<typeof useMenuCommands>, { disabled, trashed = false, template = false, isRow, move }: ShortcutOptions): void {
+function useMenuShortcuts(commands: ReturnType<typeof useMenuCommands>, { disabled, trashed = false, template = false, isRow, encrypted, move }: ShortcutOptions): void {
   const copyable = !disabled && !trashed && !template;
   usePageShortcuts({
     copyLink: commands.copyLink,
-    duplicate: copyable ? commands.duplicate : undefined,
+    duplicate: copyable && !encrypted ? commands.duplicate : undefined,
     moveTo: copyable && !isRow ? move : undefined,
   });
 }
@@ -162,7 +165,8 @@ export function PageMenu(props: PageMenuProps): ReactElement {
   const commands = useMenuCommands(pageId);
   const trigger = useRef<HTMLButtonElement>(null);
   const isRow = usePage((state) => state.detail?.page.parentType === "collection");
-  useMenuShortcuts(commands, { ...props, isRow, move: () => setDialog("move") });
+  const encrypted = usePage((state) => state.detail?.page.id === pageId && state.detail.page.locked === true);
+  useMenuShortcuts(commands, { ...props, isRow, encrypted, move: () => setDialog("move") });
   const closeDialog = (): void => setDialog(null);
 
   return (
@@ -172,9 +176,10 @@ export function PageMenu(props: PageMenuProps): ReactElement {
       </button>
       {menu.isOpen && (
         <Popover anchor={menu.anchor} onClose={menu.close} width={250} align="end">
-          <MenuBody props={props} readOnly={disabled} locked={trashed || disabled} commands={commands} open={setDialog} close={menu.close} isRow={isRow} />
+          <MenuBody props={props} readOnly={disabled} locked={trashed || disabled} commands={commands} open={setDialog} close={menu.close} isRow={isRow} encrypted={encrypted} />
         </Popover>
       )}
+      <LockDialogs pageId={pageId} dialog={dialog} onClose={closeDialog} />
       {dialog === "activity" && <ActivityPanel pageId={pageId} onClose={closeDialog} />}
       {dialog === "move" && (
         <MovePageDialog

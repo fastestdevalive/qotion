@@ -238,13 +238,13 @@ export async function createPrivateTeam(user: UserSession, name: string): Promis
 export async function createPage(
   server: TestServer,
   user: UserSession,
-  opts: { teamId: string; title: string },
+  opts: { teamId: string; parentPageId?: string; title: string },
 ): Promise<PageId> {
   const res = await apiJson<{ page: { id: PageId } }>(server, {
     method: "POST",
     path: `/api/v1/workspaces/${user.workspaceId}/pages`,
     headers: authHeaders(user, server.origin),
-    body: { teamId: opts.teamId, parentPageId: null, afterId: null, title: opts.title },
+    body: { teamId: opts.teamId, parentPageId: opts.parentPageId ?? null, afterId: null, title: opts.title },
   });
   expect(res.status).toBe(201);
   return res.data.page.id;

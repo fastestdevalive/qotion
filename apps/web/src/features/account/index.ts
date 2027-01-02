@@ -1,5 +1,6 @@
 export { AccountGate, type AccountGateProps } from "./AccountGate.tsx";
 export { accountRoutes } from "./routes.ts";
+export { onSignedOut } from "./authChannel.ts";
 export { SessionExpiredBanner } from "./SessionExpiredBanner.tsx";
 export { accountActions, accountStore } from "./store.ts";
 export { useAccount, type ActiveAccount, useAccountStore } from "./useStore.ts";

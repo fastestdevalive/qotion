@@ -25,6 +25,8 @@ import {
   createBodyMentionsHandler,
   createCommentsService,
   createMentionHooks,
+  eraseThreads,
+  hasComments,
   getCommentForNotification,
   getMentionsForNotification,
   listPageParticipants,
@@ -251,6 +253,7 @@ export function composeNotifications(input: NotificationsInput) {
     /** The same instance the routes use, for the MCP comment tools. */
     comments: s.comments,
     /** Runs inside the derive transaction; the content composition subscribes it to `onBodyDerived`. */
+    lockComments: { hasComments, eraseThreads },
     bodyMentions: createBodyMentionsHandler({ recentEditors, mentionHooks, now, newId }),
     registerRoutes: mountRoutes(input, s),
     registerJobs: registerJobs(input, s),

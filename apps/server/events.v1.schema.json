@@ -482,6 +482,9 @@
                   "type": "null"
                 }
               ]
+            },
+            "locked": {
+              "type": "boolean"
             }
           },
           "additionalProperties": false

@@ -5,9 +5,11 @@ import { CommentsBlocksMovedV1, parseThreadAnchor, type PageId, type ThreadAncho
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import type * as Y from "yjs";
 import { systemCtx, type ServiceCtx } from "../../../db/ctx.ts";
+import { scoped } from "../../../db/scoped.ts";
 import { runInTx, type WriteTx } from "../../../db/tx.ts";
 import type { JobSpec } from "../../../infra/jobs/port.ts";
-import type { PagesPort } from "../../content/index.ts";
+import { AppError } from "../../../errors.ts";
+import { holdUnlocked, type PagesPort } from "../../content/index.ts";
 import type pg from "pg";
 import { findQuoteAnchor } from "../anchors/find-quote.ts";
 import { commentThreads, comments, mentions } from "../tables.ts";
@@ -81,6 +83,16 @@ async function moveMentions(tx: WriteTx, job: CommentsBlocksMovedV1, threadIds: 
     .where(and(eq(mentions.workspaceId, job.workspaceId), inArray(mentions.commentId, ofThreads)));
 }
 
+async function isLocked(tx: WriteTx, job: CommentsBlocksMovedV1): Promise<boolean> {
+  try {
+    await holdUnlocked(scoped(tx, job.workspaceId), [job.toPageId]);
+    return false;
+  } catch (err) {
+    if (err instanceof AppError && err.code === "PAGE_LOCKED") return true;
+    throw err;
+  }
+}
+
 export function commentsBlocksMovedJob(deps: CommentsBlocksMovedDeps): JobSpec<CommentsBlocksMovedV1> {
   const handler = async (job: CommentsBlocksMovedV1): Promise<void> => {
     const target = await deps.pages.getFacts(job.toPageId);
@@ -92,6 +104,11 @@ export function commentsBlocksMovedJob(deps: CommentsBlocksMovedDeps): JobSpec<C
     await runInTx(deps.pool, async (tx) => {
       const threads = await movedThreads(tx, job);
       if (threads.length === 0) return;
+      if (await isLocked(tx, job)) {
+        // The page was locked right after the move: a locked page has no comments, and these quote its text
+        await tx.orm.delete(commentThreads).where(inArray(commentThreads.id, threads.map((thread) => thread.id)));
+        return;
+      }
       for (const thread of threads) {
         const stored = renameBlocks(parseThreadAnchor(thread.anchor), job.renamed ?? {});
         const blockId = stored.kind === "page" ? null : stored.blockId;

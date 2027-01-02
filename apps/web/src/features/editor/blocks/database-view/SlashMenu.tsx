@@ -16,7 +16,7 @@ import { withEmojiCleanup } from "./emojiEscape.ts";
 import { LinkedPicker, type LinkedChoice } from "./LinkedPicker.tsx";
 import { SlashController } from "./SlashController.tsx";
 import { type DatabaseBlockProps, type DatabaseSlashHost } from "./slash.ts";
-import { buildSlashMenuItems } from "./slashItems.ts";
+import { buildSlashMenuItems, withoutUploads } from "./slashItems.ts";
 import { createSubPage } from "./subPage.ts";
 import "./LinkedPicker.css";
 
@@ -196,15 +196,17 @@ export function SlashMenu({ pageId, workspace }: SlashMenuProps): ReactElement {
   );
 
   const allItems = useCallback(
-    (): DefaultReactSuggestionItem[] =>
-      withEmojiCleanup(
-        buildSlashMenuItems(getDefaultReactSlashMenuItems(editor), host, {
+    (): DefaultReactSuggestionItem[] => {
+      const defaults = getDefaultReactSlashMenuItems(editor);
+      return withEmojiCleanup(
+        buildSlashMenuItems(editor.uploadFile === undefined ? withoutUploads(defaults) : defaults, host, {
           // The empty line keeps its props when retyped, so the callout's own gray is named.
           callout: () => insertOrUpdateBlockForSlashMenu(editor, { type: "callout", props: { backgroundColor: "gray" } }),
           text: (text) => editor.insertInlineContent(text),
         }),
         editor,
-      ),
+      );
+    },
     [editor, host],
   );
 

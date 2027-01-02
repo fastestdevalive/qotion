@@ -13,6 +13,7 @@ import jobPurgeTrashV1 from "./__fixtures__/job-purge-trash/v1.json" with { type
 import pageCoverFile from "./__fixtures__/page-cover/v1-file.json" with { type: "json" };
 import pageCoverGallery from "./__fixtures__/page-cover/v1-gallery.json" with { type: "json" };
 import pageCoverLink from "./__fixtures__/page-cover/v1-link.json" with { type: "json" };
+import pageLockV1 from "./__fixtures__/page-lock/v1.json" with { type: "json" };
 import propertyDefV1Computed from "./__fixtures__/property-def/v1-computed.json" with { type: "json" };
 import rowPreviewV1 from "./__fixtures__/row-preview/v1.json" with { type: "json" };
 import notionExportTaskList from "./__fixtures__/notion-export/v1-task-list.json" with { type: "json" };
@@ -47,6 +48,7 @@ import {
   DateValue,
   DocBlock,
   PageCover,
+  PageLockEnvelope,
   ParentType,
   PropertyDef,
   RichText,
@@ -86,6 +88,7 @@ describe.each<[string, (raw: unknown) => unknown, Fixture[]]>([
   ["property-def", parsePropertyDef, [["v1", propertyDefV1], ["v1-unknown-members", propertyDefV1Unknown], ["v1-computed", propertyDefV1Computed], ["v1-files", propertyDefV1Files], ["v1-person", propertyDefV1Person], ["v1-relation", propertyDefV1Relation], ["v1-relation-unknown-config", propertyDefV1RelationUnknown], ["v1-rollup", propertyDefV1Rollup]]],
   ["theme-prefs", parseThemePrefs, [["v1", themePrefsV1], ["v1-unknown-members", themePrefsV1Unknown], ["v1-unstamped-blue", themePrefsV1UnstampedBlue]]],
   ["page-cover", (raw) => PageCover.parse(raw), [["v1-gallery", pageCoverGallery], ["v1-file", pageCoverFile], ["v1-link", pageCoverLink]]],
+  ["page-lock", (raw) => PageLockEnvelope.parse(raw), [["v1", pageLockV1]]],
   ["rich-text", (raw) => RichText.parse(raw), [["v1", richTextV1]]],
   ["date-value", (raw) => DateValue.parse(raw), [["v1", dateValueV1]]],
   ["doc-block", (raw) => DocBlock.parse(raw), [["v1", docBlockV1], ["v2", docBlockV2], ["v3-callout", docBlockCallout], ["v5-date", docBlockV5], ["v6-media", docBlockV6]]],
@@ -111,6 +114,14 @@ describe("page cover and template pages", () => {
   it("the tolerant cover reader returns null for what it cannot read, and a link must be https", () => {
     const bad = [null, undefined, {}, { v: 2, kind: "gallery", id: "a" }, { v: 1, kind: "video" }];
     for (const raw of [...bad, { v: 1, kind: "link", url: "http://example.com/a.png" }]) expect(parsePageCover(raw)).toBeNull();
+  });
+
+  it("a page lock with a weak derivation or an odd nonce is refused", () => {
+    const [lock] = pageLockV1;
+    if (lock === undefined) throw new Error("no page-lock fixture");
+    const weak = { ...lock, key: { ...lock.key, kdf: { ...lock.key.kdf, iterations: 1_000 } } };
+    const shortNonce = { ...lock, body: { ...lock.body, nonce: "AAEC" } };
+    for (const raw of [weak, shortNonce, { ...lock, v: 2 }]) expect(PageLockEnvelope.safeParse(raw).success).toBe(false);
   });
 
   it("template pages never widen the stored parent type enum", () => {

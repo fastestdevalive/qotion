@@ -23,6 +23,8 @@ export interface UploadFileInput {
   workspaceId: WorkspaceId;
   pageId: string;
   file: File;
+  /** The only upload a page locked with a password takes */
+  cover?: boolean;
   account: number;
   userId: UserId;
 }
@@ -86,7 +88,7 @@ function isConnectionError(error: unknown): boolean {
 
 /** The writes of an upload: reserve the file, PUT its bytes, mark it complete. */
 async function sendFile(input: UploadFileInput, base: string, doFetch: typeof globalThis.fetch) {
-  const { workspaceId, pageId, file, account, userId } = input;
+  const { workspaceId, pageId, file, cover = false, account, userId } = input;
   const { gateway } = api();
   const created = await requireOnline(
     gateway.mutate(
@@ -94,7 +96,7 @@ async function sendFile(input: UploadFileInput, base: string, doFetch: typeof gl
         kind: "file.create",
         method: "POST",
         path: base,
-        body: { pageId, name: file.name, mime: file.type || "application/octet-stream", size: file.size },
+        body: { pageId, name: file.name, mime: file.type || "application/octet-stream", size: file.size, ...(cover ? { cover } : {}) },
         account,
         userId,
         workspaceId,

@@ -45,6 +45,7 @@ export function getOp(sup: OpSupport): Op<{ pageId: PageId }, PageDetail> {
       page: toSummary(row),
       breadcrumbs,
       canEdit: row.trashedAt === null && can(userActor(ctx), "page.update", facts),
+      canLock: row.trashedAt === null && can(userActor(ctx), "page.delete_forever", facts),
       isDatabase,
       hasChildren,
     };

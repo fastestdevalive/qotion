@@ -47,6 +47,7 @@ export const CreateFileInput = z
     name: z.string().min(1).max(255),
     mime: z.string().min(1).max(255),
     size: z.number().int().min(0),
+    cover: z.boolean().optional().meta({ description: "The file is for the page's cover, which stays readable on a locked page" }),
   })
   .meta({
     id: "CreateFileInput",

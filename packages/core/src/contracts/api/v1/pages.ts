@@ -49,6 +49,7 @@ export const PageSummary = z
     smallText: z.boolean().optional(),
     cover: PageCoverRead.optional(),
     isTemplate: z.boolean().optional().meta({ description: "True for a database template page (parentType reads `collection`)" }),
+    locked: z.boolean().optional().meta({ description: "True when the body is encrypted with a password; title, icon and cover stay readable" }),
   })
   .meta({ id: "PageSummary", description: "A page as listed in the tree and returned by page writes", examples: [SUMMARY_EXAMPLE] });
 export type PageSummary = z.infer<typeof PageSummary>;
@@ -131,6 +132,7 @@ export const PageDetail = z
     page: PageSummary,
     breadcrumbs: z.array(Breadcrumb),
     canEdit: z.boolean(),
+    canLock: z.boolean().optional().meta({ description: "True when the caller may lock the page with a password, which takes the right to delete it forever" }),
     isDatabase: z.boolean().optional().meta({ description: "True when the page is a database collection" }),
     hasChildren: z.boolean().optional().meta({ description: "True when live pages (subpages or databases) sit directly under this one, readable in the tree or not" }),
   })

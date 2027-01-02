@@ -1,6 +1,6 @@
 import type { FileId, PageId, WorkspaceId } from "@tn/core/contracts";
 import type { WriteTx } from "../../db/tx.ts";
-import { liveFileIds, refsOfPage, replaceRefsOfPage, setOriginPage, syncUnreferenced } from "./repo.ts";
+import { expireUnshown, liveFileIds, refsOfPage, replaceRefsOfPage, setOriginPage, syncUnreferenced } from "./repo.ts";
 
 export type SetPageRefsInput = {
   workspaceId: WorkspaceId;
@@ -18,6 +18,11 @@ export async function setPageRefs(tx: WriteTx, input: SetPageRefsInput, at: Date
   const before = await refsOfPage(tx.orm, input.workspaceId, input.pageId);
   await replaceRefsOfPage(tx.orm, { workspaceId: input.workspaceId, pageId: input.pageId, fileIds: keep });
   await syncUnreferenced(tx.orm, { fileIds: [...new Set([...before, ...keep])], at });
+}
+
+/** Files the page no longer shows, and unfinished uploads: nothing says what they were, and the next `file-gc` deletes them */
+export async function dropUnshownFiles(tx: WriteTx, input: { workspaceId: WorkspaceId; pageId: PageId }, at: Date): Promise<void> {
+  await expireUnshown(tx.orm, { ...input, at });
 }
 
 export type MoveFileOriginInput = {

@@ -128,7 +128,7 @@ export function PageHeader({
         onOpenIcon={(event) => toggleIconPicker(event.currentTarget.parentElement)}
         onAddCover={!disabled && detail.page.cover == null ? onAddCover : undefined}
         // Opens the discussion under the title; the panel belongs to the Comments button.
-        onAddComment={detail.page.trashedAt == null ? () => requestPageComment(detail.page.id) : undefined}
+        onAddComment={detail.page.trashedAt == null && detail.page.locked !== true ? () => requestPageComment(detail.page.id) : undefined}
       />
       {isPicking && onIconChange !== undefined && (
         <PageIconPicker

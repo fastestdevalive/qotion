@@ -8,6 +8,7 @@ import {
 } from "@tn/core/contracts";
 import type { ServiceCtx } from "../../db/ctx.ts";
 import { AppError } from "../../errors.ts";
+import { pageLocked } from "../../modules/content/index.ts";
 import type { Located, PageLook } from "../ports.ts";
 import { imageBudget, writeAgentMarkdown } from "../agent-images.ts";
 import { type EmailIds, personEmails, toStoredProps } from "../refs.ts";
@@ -69,6 +70,8 @@ async function updateFields(env: ToolEnv, u: FieldsUpdate): Promise<{ overwrote:
 async function runUpdatePage(env: ToolEnv, input: UpdatePageInput): Promise<UpdatePageOutput> {
   const { ctx, located } = await resolveReadable(env, input.page_id);
   if (located.kind === "view") throw new AppError("NOT_FOUND");
+  // Before the title is written or an image is downloaded
+  if (input.content !== undefined && (await env.services.page(ctx, located.pageId)).locked === true) throw pageLocked();
   const propDefs = await loadPropDefs(env, ctx, located);
   const named = propDefs === null || input.properties === undefined ? [] : personEmails(propDefs, input.properties);
   const properties = buildUpdateProps(propDefs, { raw: input.properties, emails: await resolveEmails(env, ctx, named) });

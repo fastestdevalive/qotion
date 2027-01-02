@@ -169,6 +169,11 @@ function dateItem(insert: ((text: string) => void) | undefined): DefaultReactSug
   return [item];
 }
 
+/** Video and audio blocks play uploaded files only, so without uploads they would stay empty */
+export function withoutUploads(items: readonly DefaultReactSuggestionItem[]): DefaultReactSuggestionItem[] {
+  return items.filter((item) => itemKey(item) !== "video" && itemKey(item) !== "audio");
+}
+
 export function buildSlashMenuItems(
   defaults: readonly DefaultReactSuggestionItem[],
   host: DatabaseSlashHost | null,

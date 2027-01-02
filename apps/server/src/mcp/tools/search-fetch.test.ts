@@ -8,6 +8,7 @@ import { newId } from "../../ids.ts";
 import { toStoredProps } from "../refs.ts";
 import { fetch } from "./fetch.ts";
 import { search } from "./search.ts";
+import { updatePageTool } from "./update-page.ts";
 
 afterAll(async () => {
   await closeTestDb();
@@ -163,6 +164,27 @@ describe("mcp tools: search & fetch", () => {
       expect(await read(collectionId)).toMatchObject({ ...trashed, type: "database", title: "Old Tasks" });
       expect(await read(viewId)).toMatchObject({ ...trashed, type: "view", title: "Old Tasks" });
       expect(await read(rowId)).toMatchObject({ ...trashed, type: "row" });
+    } finally {
+      await t.close();
+    }
+  });
+
+  it("fetch says that a page is locked, and update_page refuses new content before it touches the title", async () => {
+    const t = await createMcpTestEnv();
+    try {
+      const ctx = await t.env.ctxFor(t.workspace.id);
+      const { id } = await t.env.services.createPage(ctx, { parent: { type: "team", teamId: t.teamId }, title: "Diary" });
+      await t.db.pool.query("DELETE FROM page_docs WHERE page_id = $1", [id]);
+      await t.db.pool.query("UPDATE pages SET locked = true WHERE id = $1", [id]);
+
+      const out = FetchOutput.parse(await fetch.run(t.env, { id }));
+      expect(out).toMatchObject({ title: "Diary", locked: true, lock_notice: expect.stringContaining("password") });
+      expect(out.markdown).toBeUndefined();
+
+      const update = updatePageTool.run(t.env, { page_id: id, title: "Renamed", content: { markdown: "text", mode: "append" } });
+      await expect(update).rejects.toMatchObject({ code: "PAGE_LOCKED" });
+      expect((await t.env.services.page(ctx, id)).title).toBe("Diary");
+      await expect(t.env.services.writeMarkdown(ctx, id, "text", { mode: "append" })).rejects.toMatchObject({ code: "PAGE_LOCKED" });
     } finally {
       await t.close();
     }

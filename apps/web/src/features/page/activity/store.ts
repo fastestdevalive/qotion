@@ -75,6 +75,8 @@ const VERB_LABELS: Record<string, string> = {
   "page.trashed": "moved to trash",
   "page.restored": "restored from trash",
   "page.moved": "moved this page",
+  "page.locked": "locked this page with a password",
+  "page.unlocked": "removed the password of this page",
   "row.create": "created this row",
   "row.created": "created this row",
   "row.update": "updated this row",

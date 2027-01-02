@@ -16,6 +16,11 @@ function teamField(ws: Workspace, teamId: Workspace["teams"][number]["id"]): Pic
   return team === undefined ? {} : { team };
 }
 
+const lockFields = {
+  locked: true,
+  lock_notice: "This page is locked with a password. Its body is encrypted and can only be read in the app by someone who knows the password.",
+} as const;
+
 const trashFields = { in_trash: true, trash_notice: "This page is in Trash." } as const;
 
 async function fetchPageOrRow(
@@ -23,11 +28,8 @@ async function fetchPageOrRow(
   ctx: ServiceCtx,
   located: Extract<Located, { kind: "page" }>,
 ): Promise<FetchOutput> {
-  const [ws, page, markdown] = await Promise.all([
-    env.services.workspace(ctx),
-    env.services.page(ctx, located.pageId),
-    env.services.pageMarkdown(ctx, located.pageId),
-  ]);
+  const [ws, page] = await Promise.all([env.services.workspace(ctx), env.services.page(ctx, located.pageId)]);
+  const body = page.locked === true ? lockFields : { markdown: await env.services.pageMarkdown(ctx, located.pageId) };
   const base = {
     id: page.id,
     title: page.title,
@@ -35,7 +37,7 @@ async function fetchPageOrRow(
     workspace_id: ctx.workspaceId,
     ...teamField(ws, page.teamId),
     ...lookFields(page),
-    markdown,
+    ...body,
   };
   // The database of a trashed row may be in Trash too, so its schema is not read.
   if (page.trashedAt !== undefined) {

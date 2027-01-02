@@ -1,13 +1,13 @@
 import { eq } from "drizzle-orm";
 import * as Y from "yjs";
-import { DOC_FRAGMENT } from "@tn/core/contracts";
+import { DOC_EDIT_VERSIONS, DOC_FRAGMENT } from "@tn/core/contracts";
 import { afterAll, describe, expect, it } from "vitest";
 import { FIXED_NOW } from "../../../../../test/harness/clock.ts";
 import { closeTestDb, getTestDb } from "../../../../../test/harness/db.ts";
 import { blocksToYDoc, yDocToBlocks } from "../blocks/convert.ts";
 import { seedWorld } from "../collab/test-helpers.ts";
 import { pageDocs } from "../tables.ts";
-import { DOC_MIGRATIONS, runDocMigrations, type DocMigrationRegistry } from "./runner.ts";
+import { DOC_MIGRATIONS, runDocMigrations, stampOnly, type DocMigrationRegistry } from "./runner.ts";
 
 afterAll(closeTestDb);
 
@@ -32,6 +32,10 @@ function v2Registry(calls: { count: number }): DocMigrationRegistry {
     ],
   };
 }
+
+it("names every version that edits documents, so that the browser opens no locked page of before it", () => {
+  expect(DOC_MIGRATIONS.steps.filter(({ up }) => up !== stampOnly).map(({ to }) => to)).toEqual(DOC_EDIT_VERSIONS);
+});
 
 async function storedRow(pageId: string) {
   const [row] = await getTestDb().orm.select().from(pageDocs).where(eq(pageDocs.pageId, pageId));

@@ -226,7 +226,8 @@ export function createDeriveBlocksHandler(deps: DeriveBlocksDeps): DeriveBlocksH
       const propertyFiles = await rowPropertyFiles(tx, workspaceId, pageId);
       if (row === null) {
         // A database row without a saved body still holds files in its properties.
-        if (propertyFiles !== null) await deps.files.setPageRefs(tx, { workspaceId, pageId, fileIds: await refIds(tx, payload, propertyFiles) });
+        // So does the cover of a locked page
+        await deps.files.setPageRefs(tx, { workspaceId, pageId, fileIds: await refIds(tx, payload, propertyFiles ?? []) });
         return null;
       }
 

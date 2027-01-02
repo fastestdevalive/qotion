@@ -2,10 +2,8 @@ import type { UserId } from "@tn/core/contracts";
 import { wrap, type IDBPDatabase } from "idb";
 import { fetchUpdates, type IndexeddbPersistence } from "y-indexeddb";
 import * as Y from "yjs";
+import { openExisting, UPDATES } from "../../../common/offline/docCopies.ts";
 import { docNames } from "../../../common/offline/keys.ts";
-
-// The object store y-indexeddb keeps a document's updates in.
-const UPDATES = "updates";
 
 export interface AdoptOlderCopiesInput {
   userId: UserId;
@@ -30,30 +28,6 @@ export async function adoptOlderCopies(current: IndexeddbPersistence, input: Ado
       if (!input.stopped()) console.error("could not take over an older copy of a page", err);
     }
   }
-}
-
-/** Opens a database without creating it: null when there is none. */
-function openExisting(name: string): Promise<IDBPDatabase | null> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(name);
-    let missing = false;
-    request.onupgradeneeded = () => {
-      missing = true;
-      // An aborted creation leaves no database behind.
-      request.transaction?.abort();
-    };
-    request.onerror = (event) => {
-      event.preventDefault();
-      if (missing) resolve(null);
-      else reject(request.error ?? new Error(`could not open ${name}`));
-    };
-    request.onsuccess = () => {
-      const db = request.result;
-      // Another tab is wiping it.
-      db.onversionchange = () => db.close();
-      resolve(wrap(db));
-    };
-  });
 }
 
 async function moveUpdates(older: IDBPDatabase, current: IndexeddbPersistence, stopped: () => boolean): Promise<void> {

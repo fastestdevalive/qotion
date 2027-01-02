@@ -29,6 +29,7 @@ describe("pages port", () => {
       parentType: "team",
       parentPageId: null,
       trashedAt: null,
+      locked: false,
       version: 1,
     });
   });
@@ -88,6 +89,7 @@ describe("pageAccessFacts", () => {
       parentType: "team" as const,
       parentPageId: null,
       trashedAt: null,
+      locked: false,
       version: 1,
     };
     const facts = pageAccessFacts(page, { role: "member" }, { visibility: "private", membership: null });

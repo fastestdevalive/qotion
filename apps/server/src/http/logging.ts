@@ -27,6 +27,8 @@ const REDACT_PATHS = [
   "res.headers.location",
   "*.token",
   "*.password",
+  "writeSecret",
+  "*.writeSecret",
   "*.p256dh",
   "*.auth",
   "*.keys.*",

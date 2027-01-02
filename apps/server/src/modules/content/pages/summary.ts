@@ -15,6 +15,7 @@ export function toSummary(row: PageRow): PageSummary {
     smallText: row.smallText,
     cover: row.cover,
     ...(row.isTemplate ? { isTemplate: true } : {}),
+    ...(row.locked ? { locked: true } : {}),
     position: row.position,
     version: row.version,
     createdBy: row.createdBy,

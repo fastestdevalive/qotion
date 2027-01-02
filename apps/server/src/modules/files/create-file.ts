@@ -1,5 +1,6 @@
 import { FileId, type CreateFileInput, type CreateFileResponse, type UploadInstruction } from "@tn/core/contracts";
 import { actorId } from "../../db/ctx.ts";
+import { runInTx } from "../../db/tx.ts";
 import { AppError } from "../../errors.ts";
 import type { Op } from "../workspaces/index.ts";
 import { OCTET_STREAM, type FilesServiceDeps } from "./deps.ts";
@@ -43,17 +44,20 @@ export function createFileOp(deps: FilesServiceDeps, facts: FileFacts): Op<Creat
       if (page.trashedAt !== null) throw new AppError("PAGE_TRASHED");
       if (input.size > deps.env.filesMaxBytes) throw new AppError("FILE_TOO_LARGE", undefined, { maxBytes: deps.env.filesMaxBytes });
       const id = FileId.parse(deps.newId());
-      const row = await insertFile(deps.db.orm, {
-        id,
-        workspaceId: ctx.workspaceId,
-        pageId: input.pageId,
-        name: input.name,
-        mime: input.mime,
-        size: input.size,
-        uploadKey: uploadKeyFor(ctx.workspaceId, id),
-        status: "pending",
-        uploadedBy: actorId(ctx.actor),
-        createdAt: deps.now(),
+      const row = await runInTx(deps.db.pool, async (tx) => {
+        if (input.cover !== true) await deps.pages.holdUnlocked(tx, { workspaceId: ctx.workspaceId, pageId: input.pageId });
+        return insertFile(tx.orm, {
+          id,
+          workspaceId: ctx.workspaceId,
+          pageId: input.pageId,
+          name: input.name,
+          mime: input.mime,
+          size: input.size,
+          uploadKey: uploadKeyFor(ctx.workspaceId, id),
+          status: "pending",
+          uploadedBy: actorId(ctx.actor),
+          createdAt: deps.now(),
+        });
       });
       return { file: toMeta(row), upload: await uploadInstruction(deps, row) };
     },
